@@ -4,6 +4,7 @@ from pathlib import Path
 import subprocess
 from urllib.parse import quote
 from genealib import tree_data
+from geography import event_place, timeline
 
 root = Path(__file__).resolve().parents[1]
 keyfile = root.parent / "family-atlas-key.txt"
@@ -130,9 +131,9 @@ for label,path in [('Kompa','kompa/Kompa.ged'),('Almon','almon/Almon-research.ge
         keep=False
         for line in block.splitlines():
             if line.startswith('1 '):
-                keep=line.split()[1] in 'NAME SEX FAMC FAMS HUSB WIFE CHIL BIRT DEAT BURI MARR DIV BAPM CHR'.split()
+                keep=line.split()[1] in 'NAME SEX FAMC FAMS HUSB WIFE CHIL BIRT DEAT BURI MARR DIV BAPM CHR RESI'.split()
             if line.startswith('0 ') or (keep and (line.startswith('1 ') or line.startswith(('2 DATE ','2 PLAC ','2 PEDI ')))):
-                lines.append(line)
+                lines.extend(event_place(line) if line.startswith("2 PLAC ") else ["1 RESI" if line.startswith("1 RESI") else line])
         for note in annotations.get(block.split('@')[1],[]):
             lines.append('1 NOTE '+' '.join(note.split()))
     model='\n'.join(lines+['0 TRLR'])
@@ -168,4 +169,4 @@ for label,path in [('Kompa','kompa/Kompa.ged'),('Almon','almon/Almon-research.ge
     if (displayGraph""".replace('LABEL',label))
     html=html.replace('</head>', '<style>#atlasWhole,#atlasBack{border:1px solid #adc2b8;border-radius:9px;color:#21594d;background:#fffefa;font-weight:600}#atlasBack{background:#21594d;color:white}</style></head>',1)
     from chart import customize
-    (output/(label+".html")).write_text(customize(html,label,t))
+    (output/(label+".html")).write_text(timeline(customize(html,label,t),label))

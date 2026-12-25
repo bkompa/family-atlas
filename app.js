@@ -44,7 +44,8 @@ function switchTree(name,ref){
     btn.setAttribute('aria-pressed',n===name); btn.onclick=()=>switchTree(n);
   }
   const overview=add($('trees'),'a','View whole tree ↗','chart');
-  overview.href=name+'.html?v=6#all';
+  overview.href=name+'.html?v=7#all';
+  add($("trees"),"a","Map over time ↗","chart mapLink").href=name+".html?v=7#map";
   choose(Object.keys(tree.people).find(id=>tree.people[id].ref===ref)||Object.keys(tree.people)[0],false,false);
 }
 function choose(id,remember=true,scroll=true){
@@ -88,8 +89,8 @@ function render(){
   const facts=[...p.facts].sort((a,b)=>rank(a)-rank(b));
   facts.slice(0,2).forEach(x=>add(box,'p',x.replace(/^✳/,'Born ·').replace(/^†/,'Died ·')));
   const actions=add(box,'div','','actions');
-  const chart=add(actions,'a','Tree from this person ↗','chart');chart.href=label+'.html?v=6#'+p.ref;
-  add(actions,'a','View whole tree ↗','chart').href=label+'.html?v=6#all';
+  const chart=add(actions,'a','Tree from this person ↗','chart');chart.href=label+'.html?v=7#'+p.ref;
+  add(actions,'a','View whole tree ↗','chart').href=label+'.html?v=7#all';
   let saved=favorites.has(p.token);
   const btn=add(actions,'button',saved?'★ Saved':'☆ Save favorite','star');
   btn.setAttribute('aria-pressed',saved);

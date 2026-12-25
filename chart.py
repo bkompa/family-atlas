@@ -48,7 +48,7 @@ function viewerModel(tree) {''')
     }
     traceConnections(trace);""",1)
     html=html.replace("zoom = Math.max(fitScale()/2, Math.min(3, scale));","zoom = Math.max(fitScale()/2, Math.min(3, scale)); viewport.classList.toggle('distant',zoom<0.25);")
-    html=html.replace('<div class="archive-actions">',f'''<div id="atlasHead"><strong>{label} · {len(counts)}</strong><a href="{other}.html?v=6#all">{other} tree ↗</a></div>
+    html=html.replace('<div class="archive-actions">',f'''<div id="atlasHead"><strong>{label} · {len(counts)}</strong><a href="{other}.html?v=7#all">{other} tree ↗</a></div>
 <div id="atlasKey" aria-label="Profile content">
 <span data-archive="art">Artifacts</span><span data-archive="read">Reading</span><span data-archive="both">Both</span><span data-archive="notes">More facts</span><span data-archive="basic">Basic</span>
 <div id="atlasInfo" aria-live="polite">Zoom in or select a card to see profile details.</div></div>
@@ -86,14 +86,14 @@ body:has(main[hidden])::before{content:"Opening family tree…";display:block;pa
       if(record.atlasRef){
         const link=gallery.querySelector('.gallery-link');
         link.dataset.localProfile=link.hash;
-        link.href='index.html?v=6#LABEL/'+record.atlasRef+'/biography';
+        link.href='index.html?v=7#LABEL/'+record.atlasRef+'/biography';
         link.setAttribute('aria-label','Biography of '+record.name);
       }
       details.append(gallery);""".replace('LABEL',label))
     html=html.replace("    profiles.append(profile);", """
     const bio=document.createElement('a');
     bio.textContent='Open full biography ↗';
-    bio.href='index.html?v=6#LABEL/'+person.atlasRef+'/biography';
+    bio.href='index.html?v=7#LABEL/'+person.atlasRef+'/biography';
     profile.querySelector('div').prepend(bio);
     profiles.append(profile);""".replace('LABEL',label))
     return html
