@@ -15,3 +15,7 @@ The two generated charts adapt the bundled Genealib viewer with public vital eve
 Publish vendor/ alongside the viewer for local Markdown rendering and sanitization. Licenses are included.
 
 Install geonamescache==3.0.2 for the offline town index (GeoNames, CC BY 4.0). The chart build uses unique exact modern locality names within a state, province or country. County qualifiers are generally unchecked. Matches are approximate and never written to the GEDCOM. The map includes residence and vital events.
+
+### Historical map locations
+
+The map uses rounded locality coordinates for [Weybread](https://en.wikipedia.org/wiki/Weybread), [Thornbury](https://en.wikipedia.org/wiki/Thornbury,_Gloucestershire), [Attleborough](https://en.wikipedia.org/wiki/Attleborough) and [Guilsborough](https://en.wikipedia.org/wiki/Guilsborough) when the county matches. [Canard, Nova Scotia](https://en.wikipedia.org/wiki/Canard,_Nova_Scotia) represents the dispersed Acadian settlement of Rivière-aux-Canards. Pins do not locate individual homes. Les Mines alone remains too broad to map.

@@ -16,13 +16,29 @@ for c in gc.get_cities().values():
     admin=c['admin1code'] if country in ('US','GB','CA') else ''
     places[c['name'].lower(),country,admin].add((c['latitude'],c['longitude']))
 
+# Match the full locality to avoid homonyms. Sources in README.md.
+historic_places = {
+    ('rivière-aux-canards', 'acadia'): (45.13, -64.44),
+    ('weybread', 'suffolk', 'england'): (52.37, 1.30),
+    ('thornbury', 'gloucestershire', 'england'): (51.61, -2.52),
+    ('attleborough', 'norfolk', 'england'): (52.52, 1.02),
+    ('at guilsborough', 'northamptonshire', 'england'): (52.36, -1.01),
+}
+
 def locate(place):
     parts=[p.strip().lower().rstrip('.') for p in place.split(',') if p.strip()]
     if parts and parts[-1] in ('united states','usa','u.s.a','us','united states of america','canada','united kingdom'):
         parts.pop()
     if len(parts)<2:return
+    if tuple(parts) in historic_places:return historic_places[tuple(parts)]
     town,region=parts[0],parts[-1]
     if parts==['saint-étienne','chinon','france']:town='chinon'
+    if parts==["charlesbourg","québec","new france"]:return (46.86,-71.27)
+    if region in ('acadia','acadie'):
+        # Settlement centers near Annapolis Royal and Grand-Pré. Les Mines was a district.
+        if 'grand-pré' in parts:return (45.11,-64.31)
+        if town=='port-royal':return (44.74,-65.52)
+        return
     if region in states:
         if 'canada' in place.lower():return
         key=('US',states[region])
@@ -60,7 +76,7 @@ def timeline(html,label):
     controls=html[start:end].replace('<label for="map-decade">Period</label>','<button id="playTime">▶ Play</button>')
     html=html[:start]+html[end:]
     html=html.replace('<section class="geo" aria-label="Places">','<section class="geo" aria-label="Places">'+controls)
-    html=html.replace('<p class="map-credit">','''<p class="map-credit">Approximate town matches from GeoNames. Regional and unresolved places stay in the list. Bars count dated records. Playback skips decades without pins. Includes unverified branches and dates. Pins show recorded events. ''')
+    html=html.replace('<p class="map-credit">','''<p class="map-credit">Approximate settlement centers from GeoNames and historical place matches. Regional and unresolved places stay in the list. Bars count dated records. Playback skips decades without pins. Includes unverified branches and dates. Pins show recorded events. ''')
     html=html.replace('    map.update(mapEventPlaces(filtered,point).pins,keepView);',"""
     get('coverage').textContent=filtered.filter(point).length+' of '+filtered.length+' events mapped · approximate towns';
     map.update(mapEventPlaces(filtered,point).pins,keepView);""")
