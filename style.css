@@ -53,3 +53,4 @@ body:has(dialog[open]){overflow:hidden}
  .tools{gap:5px}.tools button{padding:8px 11px}
  .actions .chart:first-child{width:100%}
 }
+.person .extras{color:#54348c;font-weight:650}

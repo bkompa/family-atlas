@@ -4,12 +4,12 @@ Browser viewer under AGPL-3.0. The build uses [Genealib](https://github.com/davi
 
 ```
 python atlas/build.py ../family-atlas
-cp atlas/{index.html,app.js,style.css,LICENSE,build.py,README.md} ../family-atlas/
+cp atlas/{index.html,app.js,style.css,LICENSE,chart.py,build.py,README.md} ../family-atlas/
 cp -R atlas/vendor ../family-atlas/
 python atlas/test_viewer.py ../family-atlas
 ```
 
-Testing requires Playwright and Chrome. Publish the six source files, .nojekyll, Kompa.html, Almon.html and trees.json. The snapshot is public. Downloads use the public source repository at the build commit. AD37 research copies direct readers to the register notes. Rebuild after committing and pushing archive changes. Keep family-atlas-key.txt outside the repository to preserve existing favorite IDs. Browsers never need the key.
+Testing requires Playwright and Chrome. Publish the seven source files, .nojekyll, Kompa.html, Almon.html and trees.json. The snapshot is public. Downloads use the public source repository at the build commit. AD37 research copies direct readers to the register notes. Rebuild after committing and pushing archive changes. Keep family-atlas-key.txt outside the repository to preserve existing favorite IDs. Browsers never need the key.
 
 The two generated charts adapt the bundled Genealib viewer with public vital events, evidence notes and profile navigation. The build script contains the modifications. Profile galleries follow GEDCOM media and source references. Reading links index Markdown sections by person or family ID, or a unique full-name mention marked unverified.
 Publish vendor/ alongside the viewer for local Markdown rendering and sanitization. Licenses are included.

@@ -38,7 +38,7 @@ function switchTree(name,ref){
     btn.setAttribute('aria-pressed',n===name); btn.onclick=()=>switchTree(n);
   }
   const overview=add($('trees'),'a','View whole tree ↗','chart');
-  overview.href=name+'.html?v=4#all';
+  overview.href=name+'.html?v=5#all';
   choose(Object.keys(tree.people).find(id=>tree.people[id].ref===ref)||Object.keys(tree.people)[0],false,false);
 }
 function choose(id,remember=true,scroll=true){
@@ -52,7 +52,7 @@ function card(parent,id,evidence){
   btn.setAttribute('aria-current',selected===id);
   add(btn,'span',life(p)||p.ref);
   if(evidence)add(btn,'span',evidence,/disputed|candidate|likely|provisional|unrated|conflict|structure checked/i.test(evidence)?'caution':'grade');
-  if(Object.keys(p.media).length)add(btn,'span','▧ '+Object.keys(p.media).length+' items');
+  const extras=[Object.keys(p.media).length&&Object.keys(p.media).length+" artifacts",p.stories.length&&p.stories.length+" readings",(p.notes.length||p.facts.length>2)&&"More facts"].filter(Boolean);if(extras.length)add(btn,"span",extras.join(" · "),"extras");
   btn.onclick=()=>choose(id);
 }
 const norm=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
@@ -82,8 +82,8 @@ function render(){
   const facts=[...p.facts].sort((a,b)=>rank(a)-rank(b));
   facts.slice(0,2).forEach(x=>add(box,'p',x.replace(/^✳/,'Born ·').replace(/^†/,'Died ·')));
   const actions=add(box,'div','','actions');
-  const chart=add(actions,'a','Tree from this person ↗','chart');chart.href=label+'.html?v=4#'+p.ref;
-  add(actions,'a','View whole tree ↗','chart').href=label+'.html?v=4#all';
+  const chart=add(actions,'a','Tree from this person ↗','chart');chart.href=label+'.html?v=5#'+p.ref;
+  add(actions,'a','View whole tree ↗','chart').href=label+'.html?v=5#all';
   let saved=favorites.has(p.token);
   const btn=add(actions,'button',saved?'★ Saved':'☆ Save favorite','star');
   btn.setAttribute('aria-pressed',saved);

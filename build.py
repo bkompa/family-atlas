@@ -167,4 +167,5 @@ for label,path in [('Kompa','kompa/Kompa.ged'),('Almon','almon/Almon-research.ge
     if(location.hash!=='#open') familyBody.append(archiveLink);
     if (displayGraph""".replace('LABEL',label))
     html=html.replace('</head>', '<style>#atlasWhole,#atlasBack{border:1px solid #adc2b8;border-radius:9px;color:#21594d;background:#fffefa;font-weight:600}#atlasBack{background:#21594d;color:white}</style></head>',1)
-    (output/(label+'.html')).write_text(html)
+    from chart import customize
+    (output/(label+".html")).write_text(customize(html,label,t))
