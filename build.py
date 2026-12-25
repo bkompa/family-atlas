@@ -47,4 +47,23 @@ trees = {k:build(k,root/p) for k,p in [('Kompa','kompa/Kompa.ged'),('Almon','alm
 nonce = secrets.token_bytes(12)
 output = Path(sys.argv[1])
 output.mkdir(exist_ok=True,parents=True)
-(output/'trees.bin').write_bytes(nonce+AESGCM(key).encrypt(nonce,json.dumps(trees).encode(),None))
+import subprocess
+vault = output/'files'
+vault.mkdir(exist_ok=True)
+cipher = AESGCM(key)
+paths = subprocess.check_output(['git','ls-files','-z','kompa','almon'],cwd=root).decode().split('\0')
+for path in filter(None, paths):
+    source = root/path
+    if source.resolve()!=source: raise ValueError(path)
+    data = source.read_bytes()
+    token = hmac.digest(key,b'archive:'+hashlib.sha256(data).digest(),'sha256').hex()
+    target = vault/token
+    if not target.exists():
+        iv = secrets.token_bytes(12)
+        target.write_bytes(iv+cipher.encrypt(iv,data,token.encode()))
+    blob = target.read_bytes()
+    assert cipher.decrypt(blob[:12],blob[12:],token.encode())==data
+    family,name = path.split('/',1)
+    search = data.decode(errors='replace') if name.endswith('.md') else ''
+    trees[family.title()].setdefault('files',[]).append([name,token,search])
+(output/'trees.bin').write_bytes(nonce+cipher.encrypt(nonce,json.dumps(trees).encode(),None))

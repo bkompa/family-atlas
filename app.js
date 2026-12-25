@@ -4,7 +4,7 @@ function add(parent, tag, text='', cls='') {
   const el=document.createElement(tag);
   el.textContent=text; el.className=cls; parent.append(el); return el;
 }
-let trees, tree, label, selected, trail, favorites, onlySaved=false;
+let archiveKey, trees, tree, label, selected, trail, favorites, onlySaved=false;
 const storeKey='family-atlas.stars.v1';
 function restore(){
   try {
@@ -31,7 +31,7 @@ $('unlock').onsubmit=async e=>{
     const bytes=await response.arrayBuffer();
     const plain=await crypto.subtle.decrypt({name:'AES-GCM',iv:bytes.slice(0,12)},key,bytes.slice(12));
     trees=JSON.parse(new TextDecoder().decode(plain));
-    restore(); switchTree(Object.keys(trees)[0]);
+    archiveKey=key; restore(); switchTree(Object.keys(trees)[0]);
     $('gate').hidden=true; $('archive').hidden=$('lock').hidden=false;
   } catch { $('status').textContent='Unable to unlock. Check your key and connection.'; }
   finally { $('key').value=''; submit.disabled=false; }
@@ -40,6 +40,7 @@ $('lock').onclick=()=>location.reload();
 window.addEventListener('pageshow',e=>{if(e.persisted)location.reload()});
 function switchTree(name){
   label=name; tree=trees[name]; trail=[]; selected=null; onlySaved=false;
+  resetLibrary();
   $('query').value=''; $('trees').replaceChildren();
   for(const n of Object.keys(trees)){
     const btn=add($('trees'),'button',n+' · '+Object.keys(trees[n].people).length);
@@ -119,3 +120,73 @@ $('home').onclick=()=>choose(Object.keys(tree.people)[0]);
 $('query').oninput=()=>{directory();$('list').scrollTop=0};
 $('saved').onclick=()=>{onlySaved=!onlySaved;directory();$('list').scrollTop=0};
 window.addEventListener('storage',e=>{if(tree&&e.key===storeKey){restore();render();directory()}});
+
+let objectURL, request=0;
+function clearPreview(){
+  if(objectURL)URL.revokeObjectURL(objectURL);
+  $('preview').replaceChildren();
+  return ++request;
+}
+function resetLibrary(){
+  clearPreview();
+  $('heading').textContent=label+' archive · '+tree.files.length+' files';
+  $('filter').value='';
+  showFiles();
+}
+function showFiles(){
+  const q=$('filter').value.trim().toLowerCase(), list=$('results');
+  list.replaceChildren();
+  for(const file of tree.files){
+    if(![file[0],file[2]].some(s=>s.toLowerCase().includes(q)))continue;
+    add(list,'button',file[0]).onclick=()=>preview(file);
+  }
+  list.scrollTop=0;
+  $('matches').textContent=list.childElementCount+' matching files';
+}
+$('filter').oninput=showFiles;
+function readNotes(box,name,text){
+  const pre=add(box,'pre');
+  let pos=0;
+  for(const m of text.matchAll(/!?\[([^\]\n]*)\]\(([^)\n]+)\)/g)){
+    pre.append(text.slice(pos,m.index));pos=m.index+m[0].length;
+    try{
+      const url=new URL(m[2],'https://archive.invalid/'+name);
+      if(url.origin==='https://archive.invalid'){
+        const target=tree.files.find(f=>f[0]===decodeURIComponent(url.pathname.slice(1)));
+        if(!target)throw Error();
+        const link=add(pre,'a',m[1]||target[0]);link.href='#preview';
+        link.onclick=e=>{e.preventDefault();preview(target)};
+      }else if(['https:','http:'].includes(url.protocol)){
+        const link=add(pre,'a',m[1]||url.host);link.href=url.href;link.target='_blank';link.rel='noreferrer';
+      }else throw Error();
+    }catch{pre.append(m[0])}
+  }
+  pre.append(text.slice(pos));
+}
+async function preview([name,token]){
+  const id=clearPreview(),box=$('preview');
+  add(box,'h3',name);
+  const status=add(box,'p','Opening…');
+  box.scrollIntoView();
+  try{
+    const r=await fetch('files/'+token);
+    if(!r.ok)throw Error();
+    const b=await r.arrayBuffer();
+    const data=await crypto.subtle.decrypt({name:'AES-GCM',iv:b.slice(0,12),additionalData:new TextEncoder().encode(token)},archiveKey,b.slice(12));
+    if(id!==request)return;
+    status.remove();
+    const type=/\.jpg$/i.test(name)?'image/jpeg':/\.png$/i.test(name)?'image/png':'application/octet-stream';
+    objectURL=URL.createObjectURL(new Blob([data],{type}));
+    const link=add(box,'a','Download original');link.href=objectURL;link.download=name.split('/').pop();
+    const folder=name.slice(0,name.lastIndexOf('/')+1);
+    const notes=tree.files.find(f=>f[0]===folder+'README.md');
+    if(notes&&notes[0]!==name)add(box,'button','Folder notes').onclick=()=>preview(notes);
+    if(type.startsWith('image')){
+      const img=add(box,'img');img.alt=name;img.src=objectURL;
+    }else if(name.endsWith('.md'))readNotes(box,name,new TextDecoder().decode(data));
+    else if(!/\.(gz|pdf|jp2)$/i.test(name)){
+      add(box,'pre',new TextDecoder().decode(data.slice(0,200000)));
+      if(data.byteLength>200000)add(box,'p','Partial preview. Download the original for the complete file.');
+    }
+  }catch{if(id===request)add(box,'p','Unable to open this file. Select it again to retry.')}
+}
