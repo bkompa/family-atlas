@@ -20520,7 +20520,17 @@ async function mountViewer(model, edition, source, template, guided = false) {
   atlasBack.title='Open the selected person in Family Atlas';
   atlasBack.onclick=()=>location.href='index.html#Almon/'+(atlasRefs[selected]||atlasRefs[start]||'');
   if(location.hash!=='#open') document.getElementById('tree-forward').after(atlasBack);
-  if(start) await focusPerson(svg.querySelector('#'+CSS.escape(start)));
+  const whole=document.createElement('button');
+  whole.id='atlasWhole';whole.textContent='View whole tree';
+  whole.onclick=async()=>{
+    await showFullTree();
+    if(!treeControls.classList.contains('collapsed')) controlsToggle.click();
+    fit();
+    requestAnimationFrame(fit);
+  };
+  atlasBack.before(whole);
+  if(location.hash==='#all') await whole.onclick();
+  else if(start) await focusPerson(svg.querySelector('#'+CSS.escape(start)));
   return refreshViewer;
 }
 

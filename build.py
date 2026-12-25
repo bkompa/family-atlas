@@ -138,7 +138,17 @@ for label,path in [('Kompa','kompa/Kompa.ged'),('Almon','almon/Almon-research.ge
   atlasBack.title='Open the selected person in Family Atlas';
   atlasBack.onclick=()=>location.href='index.html#LABEL/'+(atlasRefs[selected]||atlasRefs[start]||'');
   if(location.hash!=='#open') document.getElementById('tree-forward').after(atlasBack);
-  if(start) await focusPerson(svg.querySelector('#'+CSS.escape(start)));
+  const whole=document.createElement('button');
+  whole.id='atlasWhole';whole.textContent='View whole tree';
+  whole.onclick=async()=>{
+    await showFullTree();
+    if(!treeControls.classList.contains('collapsed')) controlsToggle.click();
+    fit();
+    requestAnimationFrame(fit);
+  };
+  atlasBack.before(whole);
+  if(location.hash==='#all') await whole.onclick();
+  else if(start) await focusPerson(svg.querySelector('#'+CSS.escape(start)));
   return refreshViewer;""".replace('LABEL',label)
     html=template.replace("const preload = JSON.parse(get('preload').textContent);","const preload = readGedcom([JSON.parse(get('preload').textContent)],{filtered:false});")
     html=html.replace("const person = {id, name:name.name", "const person = {atlasRef:record.key.split(':').pop().replaceAll('@',''),id, name:name.name")
