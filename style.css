@@ -58,3 +58,4 @@ body:has(dialog[open]){overflow:hidden}
 body:has(#gate) :is(header,main,footer){display:none}#gate{width:92%}
 .focus .branch-notice{margin:1rem 0;padding:.85rem 1rem;border-left:4px solid #ac6715;border-radius:8px;background:#fff3d8;color:#543511}.focus .branch-notice p{color:inherit;margin:.4rem 0 .65rem}.branch-notice button{white-space:normal;cursor:pointer}
 .person .gen-tag,.focus .gen-tag{display:inline-block;color:#174e55;background:#e0f2ef;border-radius:7px;padding:3px 7px;font:600 12px/1.45 system-ui;margin:3px 0}
+.person .card-event{display:block;white-space:normal;overflow-wrap:anywhere;line-height:1.4;margin:3px 0}.person:has(.card-event){height:auto;max-height:none}
