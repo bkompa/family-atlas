@@ -45,6 +45,21 @@ function switchTree(name,ref){
   const overview=add($('trees'),'a','View whole tree ↗','chart');
   overview.href=name+'.html?v=8#all';
   add($("trees"),"a","Map over time ↗","chart mapLink").href=name+".html?v=8#map";
+  const highlights={Almon:['I9000199','IGRL','IDC457'],Kompa:['IWADH','IWAJW','IK121']};
+  $('featured').replaceChildren();
+  for(const ref of highlights[name]||[]){
+    const match=Object.entries(tree.people).find(([,p])=>p.ref===ref);
+    if(!match)continue;
+    const [id,p]=match;
+    const button=add($('featured'),'button',p.name+' · '+Object.keys(p.media).length+' artifacts');
+    button.onclick=()=>{
+      $('highlights').open=false;
+      choose(id);
+      const notes=document.querySelector('.focus details');
+      if(notes)notes.open=true;
+    };
+  }
+  $('highlights').hidden=!$('featured').childElementCount;
   choose(Object.keys(tree.people).find(id=>tree.people[id].ref===ref)||Object.keys(tree.people)[0],false,false);
 }
 function choose(id,remember=true,scroll=true){
