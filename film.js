@@ -52,4 +52,9 @@
     }catch{load.disabled=false;msg.textContent='Could not load film. Try again.'}
   };
   get('cinema').hidden=false;
+  const chapter=location.hash.slice(1);
+  if(/^c[0-9]+$/.test(chapter)&&get(chapter)){
+    const i=Number(chapter.slice(1));pending=chapters[i];select(i);
+    get(chapter).scrollIntoView();
+  }
 })();

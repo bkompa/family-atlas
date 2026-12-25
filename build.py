@@ -61,6 +61,8 @@ for path in filter(None, paths):
         url = None
     trees[family.title()].setdefault('files',[]).append([name,url,search])
 
+from media_titles import media_titles
+
 def attach(t, ged):
     from collections import defaultdict
     blocks = dict(re.findall(r'^0 @(\w+)@ (.*?)(?=^0 |\Z)',ged.read_text(),re.M|re.S))
@@ -81,11 +83,10 @@ def attach(t, ged):
             context = base if source==ref else base+' · cited source '+source
             for obj in [source]+refs(blocks.get(source,''),'OBJE'):
                 block=blocks.get(obj,'')
-                title=re.search(r'^\d+ TITL (.+)',block,re.M)
-                for name in re.findall(r'^\d+ FILE (.+)',block,re.M):
+                for name,title in media_titles(block):
                     if name not in files: continue
                     for id in ids:
-                        t['people'][id]['media'].setdefault(files[name],[title[1] if title else name,context])
+                        t['people'][id]['media'].setdefault(files[name],[title,context])
     unique={n:ids[0] for n,ids in names.items() if len(ids)==1 and len(n.split())>=2 and len(n)>=9}
     pattern=re.compile(r'(?<!\w)(?:'+'|'.join(map(re.escape,sorted(unique,key=len,reverse=True)))+r')(?!\w)')
     for i,(name,_,text) in enumerate(t['files']):
@@ -110,12 +111,23 @@ for t in trees.values():
             t['credits'].setdefault(t['files'][i][0],[title,'Tree attachment'])
 for row in csv.DictReader((root/'kompa/artifacts.csv').open()):
     trees['Kompa']['credits'][row['file']]=[row['item'],'Catalog · '+row['code'],row['source']]
+kompa=trees['Kompa']
+for person in kompa['people'].values():
+    for index,attachment in person['media'].items():
+        path=kompa['files'][index][0]
+        if attachment[0] == path:
+            attachment[0]=kompa['credits'][path][0] or path
 import gzip
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 password=(root.parent/'family-atlas-password.txt').read_bytes().rstrip(b"\r\n")
 if not password or (output/'trees.json').exists():
     raise ValueError("Set a password and remove the legacy plaintext release before building")
-salt=secrets.token_bytes(16)
+# Keep the film and tree unlock compatible across data releases.
+film = output/'film.bin'
+salt = secrets.token_bytes(16)
+if film.exists():
+    with film.open('rb') as stream:
+        salt = stream.read(16)
 cipher=AESGCM(hashlib.pbkdf2_hmac('sha256',password,salt,600000))
 def seal(name,text):
     nonce=secrets.token_bytes(12)
