@@ -59,4 +59,94 @@ for path in filter(None, paths):
     if path in {'almon/documents/Chinon/'+x for x in ('57.jpg','180.jpg','Signature.png')}:
         url = None
     trees[family.title()].setdefault('files',[]).append([name,url,search])
+
+def attach(t, ged):
+    from collections import defaultdict
+    blocks = dict(re.findall(r'^0 @(\w+)@ (.*?)(?=^0 |\Z)',ged.read_text(),re.M|re.S))
+    files = {name:i for i,(name,_,_) in enumerate(t['files'])}
+    members = defaultdict(set)
+    names = defaultdict(list)
+    for id,p in t['people'].items():
+        members[p['ref']].add(id)
+        names[p['name'].casefold()].append(id)
+        p.update(media={},stories=[])
+    for f in t['families']:
+        members[f['ref']].update(f['partners']+f['children'])
+    def refs(block,tag):
+        return re.findall(r'^\d+ '+tag+r' @(\w+)@',block,re.M)
+    for ref,ids in members.items():
+        base = 'Profile' if ref.startswith('I') else 'Family '+ref
+        for source in [ref]+refs(blocks[ref],'SOUR'):
+            context = base if source==ref else base+' · cited source '+source
+            for obj in [source]+refs(blocks.get(source,''),'OBJE'):
+                block=blocks.get(obj,'')
+                title=re.search(r'^\d+ TITL (.+)',block,re.M)
+                for name in re.findall(r'^\d+ FILE (.+)',block,re.M):
+                    if name not in files: continue
+                    for id in ids:
+                        t['people'][id]['media'].setdefault(files[name],[title[1] if title else name,context])
+    unique={n:ids[0] for n,ids in names.items() if len(ids)==1 and len(n.split())>=2 and len(n)>=9}
+    pattern=re.compile(r'(?<!\w)(?:'+'|'.join(map(re.escape,sorted(unique,key=len,reverse=True)))+r')(?!\w)')
+    for i,(name,_,text) in enumerate(t['files']):
+        if not text: continue
+        for j,part in enumerate(re.split(r'\n(?=## )',text)):
+            hits={unique[n]:'Name mention · identity unverified' for n in pattern.findall(part.casefold())}
+            for ref in sorted(set(re.findall(r'\b[IF]\w*\d\b',part))):
+                for id in members.get(ref,()):
+                    hits[id]=('Family ' if ref.startswith('F') else 'Profile ')+ref
+            for id,reason in hits.items():
+                t['people'][id]['stories'].append([i,j,reason])
+    for p in t['people'].values():
+        p['stories'].sort(key=lambda x:(x[2].startswith('Name'), t['files'][x[0]][0] not in ('Stories.md','Album.md')))
+    print(ged.name, sum(bool(p['media']) for p in t['people'].values()),'with media,',sum(bool(p['stories']) for p in t['people'].values()),'with reading')
+
+attach(trees['Kompa'],root/'kompa/Kompa.ged')
+attach(trees['Almon'],root/'almon/Almon-research.ged')
 (output/'trees.json').write_text(json.dumps(trees,ensure_ascii=False))
+
+template = (Path(os.environ.get('GENEALIB_ROOT','/tmp/gl'))/'index.html').read_text()
+for label,path in [('Kompa','kompa/Kompa.ged'),('Almon','almon/Almon-research.ged')]:
+    t=trees[label]
+    annotations={p['ref']:[f"Family Atlas · {len(p['media'])} pictures and records · {len(p['stories'])} reading links"] for p in t['people'].values()}
+    for f in t['families']:
+        for child in f['children']:
+            ref=t['people'][child]['ref']
+            finding=t['grades'].get(f['ref']+'/'+ref)
+            if finding:
+                annotations[ref].append(f['ref']+' · '+finding)
+            else:
+                for parent in f['partners']:
+                    par=t['people'][parent]
+                    annotations[ref].append('Recorded parent · '+par['name']+' · '+t['grades'].get(ref+'/'+par['ref'],'unrated'))
+    lines=['0 HEAD' ,'1 CHAR UTF-8']
+    for block in re.findall(r'^0 @\w+@ (?:INDI|FAM)\n.*?(?=^0 |\Z)',(root/path).read_text(),re.M|re.S):
+        keep=False
+        for line in block.splitlines():
+            if line.startswith('1 '):
+                keep=line.split()[1] in 'NAME SEX FAMC FAMS HUSB WIFE CHIL BIRT DEAT BURI MARR DIV BAPM CHR'.split()
+            if line.startswith('0 ') or (keep and (line.startswith('1 ') or line.startswith(('2 DATE ','2 PLAC ','2 PEDI ')))):
+                lines.append(line)
+        for note in annotations.get(block.split('@')[1],[]):
+            lines.append('1 NOTE '+' '.join(note.split()))
+    model='\n'.join(lines+['0 TRLR'])
+    bridge="""
+  const atlasRefs = Object.fromEntries(model.people.map(p=>[p.id,p.atlasRef]));
+  const start = Object.keys(atlasRefs).find(id=>atlasRefs[id]===location.hash.slice(1));
+  const atlasBack = document.createElement('button');
+  atlasBack.textContent='↗ Profile & archive';
+  atlasBack.id='atlasBack';
+  atlasBack.title='Open the selected person in Family Atlas';
+  atlasBack.onclick=()=>location.href='index.html#LABEL/'+(atlasRefs[selected]||atlasRefs[start]||'');
+  if(location.hash!=='#open') document.getElementById('tree-forward').after(atlasBack);
+  if(start) await focusPerson(svg.querySelector('#'+CSS.escape(start)));
+  return refreshViewer;""".replace('LABEL',label)
+    html=template.replace("const preload = JSON.parse(get('preload').textContent);","const preload = readGedcom([JSON.parse(get('preload').textContent)],{filtered:false});")
+    html=html.replace("const person = {id, name:name.name", "const person = {atlasRef:record.key.split(':').pop().replaceAll('@',''),id, name:name.name")
+    html=html.replace('  return refreshViewer;',bridge)
+    html=html.replace('id="preload" type="application/json">null','id="preload" type="application/json">'+json.dumps(model).replace('<',r'\u003c'))
+    html=html.replace('    familyBody.replaceChildren();\n    if (displayGraph',"""    familyBody.replaceChildren();
+    const archiveLink=htmlElement('button','Pictures, stories & evidence ↗');
+    archiveLink.onclick=()=>location.href='index.html#LABEL/'+atlasRefs[id];
+    if(location.hash!=='#open') familyBody.append(archiveLink);
+    if (displayGraph""".replace('LABEL',label))
+    (output/(label+'.html')).write_text(html)

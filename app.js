@@ -21,12 +21,15 @@ async function openAtlas(){
     const response=await fetch('trees.json',{cache:'no-cache'});
     if(!response.ok)throw Error();
     trees=await response.json();
-    restore();switchTree(Object.keys(trees)[0]);
+    restore();
+    const [family,ref]=location.hash.slice(1).split('/');
+    switchTree(Object.hasOwn(trees,family)?family:Object.keys(trees)[0],ref);
     $('status').hidden=true;
     $('archive').hidden=false;
+    if(ref)$('prev').scrollIntoView();
   }catch{$('status').textContent='Unable to load the trees. Reload to retry.'}
 }
-function switchTree(name){
+function switchTree(name,ref){
   label=name; tree=trees[name]; trail=[]; selected=null; onlySaved=false;
   resetLibrary();
   $('query').value=''; $('trees').replaceChildren();
@@ -34,19 +37,20 @@ function switchTree(name){
     const btn=add($('trees'),'button',n+' · '+Object.keys(trees[n].people).length);
     btn.setAttribute('aria-pressed',n===name); btn.onclick=()=>switchTree(n);
   }
-  choose(Object.keys(tree.people)[0],false,false);
+  choose(Object.keys(tree.people).find(id=>tree.people[id].ref===ref)||Object.keys(tree.people)[0],false,false);
 }
 function choose(id,remember=true,scroll=true){
   if(remember && selected && id!==selected)trail.push(selected);
-  selected=id; render(); directory();
+  history.replaceState(null,"","#"+label+"/"+tree.people[id].ref); selected=id; render(); directory();
   if(scroll){$('detail').focus({preventScroll:true});$('prev').scrollIntoView({block:'nearest'});}
 }
 function card(parent,id,evidence){
   const p=tree.people[id];
   const btn=add(parent,'button',(favorites.has(p.token)?'★ ':'')+(p.name||'Unnamed'),'person');
   btn.setAttribute('aria-current',selected===id);
-  add(btn,'span',p.facts.find(x=>/^Birth/i.test(x))||p.ref);
-  if(evidence)add(btn,'span',evidence);
+  add(btn,'span',life(p)||p.ref);
+  if(evidence)add(btn,'span',evidence,/disputed|candidate|likely|provisional|unrated|conflict|structure checked/i.test(evidence)?'caution':'grade');
+  if(Object.keys(p.media).length)add(btn,'span','▧ '+Object.keys(p.media).length+' items');
   btn.onclick=()=>choose(id);
 }
 const norm=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
@@ -71,16 +75,9 @@ function render(){
   el.replaceChildren();$('prev').disabled=!trail.length;
   const grade=(f,ch,par)=>tree.grades[tree.people[ch].ref+'/'+tree.people[par].ref]||tree.grades[f.ref+'/'+tree.people[ch].ref]||'Unrated';
   const parents=tree.families.filter(f=>f.children.includes(selected));
-  add(el,'small','Recorded parents');
-  if(!parents.length)add(el,'p','No parent recorded.');
-  for(const f of parents){
-    const row=add(el,'div','','grid');
-    f.partners.forEach(id=>card(row,id,grade(f,selected,id)));
-    records(el,'Family notes · '+f.ref,[...f.facts,...f.notes]);
-  }
-  add(el,'div','','stem');
   const box=add(el,'div','','focus');
   add(box,'small',label+' / '+p.ref);add(box,'h1',p.name||'Unnamed');
+  const chart=add(box,'a','Explore tree ↗','chart');chart.href=label+'.html#'+p.ref;
   const saved=favorites.has(p.token);
   const btn=add(box,'button',saved?'★ Saved':'☆ Save favorite','star');
   btn.setAttribute('aria-pressed',saved);
@@ -90,8 +87,23 @@ function render(){
     catch{$('storage').textContent='Changes will last only until reload. Browser storage is unavailable.';}
     render();directory();document.querySelector('.star').focus({preventScroll:true});
   };
-  p.facts.slice(0,2).forEach(x=>add(box,'p',x));
-  records(box,'More facts and notes',[...p.facts.slice(2),...p.notes]);
+  const facts=[...p.facts].sort((a,b)=>rank(a)-rank(b));
+  facts.slice(0,2).forEach(x=>add(box,'p',x));
+  records(box,'More facts and notes',[...facts.slice(2),...p.notes]);
+  album(el,p);
+  add(el,'h2','Close family');
+  add(el,'small','Recorded parents');
+  if(!parents.length)add(el,'p','No parent recorded.');
+  for(const f of parents){
+    const row=add(el,'div','','grid');
+    f.partners.forEach(id=>card(row,id,grade(f,selected,id)));
+    records(el,'Family notes · '+f.ref,[...f.facts,...f.notes]);
+  }
+  const siblings=new Set(parents.flatMap(f=>f.children).filter(id=>id!==selected));
+  if(siblings.size){
+    const d=add(el,'details');add(d,'summary','Other children in these families · '+siblings.size);
+    const row=add(d,'div','','grid');siblings.forEach(id=>card(row,id));
+  }
   for(const f of tree.families.filter(f=>f.partners.includes(selected))){
     add(el,'div','','stem');const group=add(el,'div','','group');
     add(group,'h3','Family · '+f.ref);
@@ -143,7 +155,7 @@ function readNotes(box,name,text){
         const target=tree.files.find(f=>f[0]===decodeURIComponent(url.pathname.slice(1)));
         if(!target)throw Error();
         const link=add(pre,'a',m[1]||target[0]);link.href='#preview';
-        link.onclick=e=>{e.preventDefault();preview(target)};
+        link.onclick=e=>{e.preventDefault();if(box=== $("preview"))preview(target);else openItem(target)};
       }else if(['https:','http:'].includes(url.protocol)){
         const link=add(pre,'a',m[1]||url.host);link.href=url.href;link.target='_blank';link.rel='noreferrer';
       }else throw Error();
@@ -184,3 +196,49 @@ async function preview([name,url]){
 }
 
 openAtlas();
+function rank(x){return x.startsWith('✳')?0:x.startsWith('†')?1:2}
+function life(p){
+  return [0,1].map(i=>p.facts.find(x=>rank(x)===i)?.split(',')[0]).filter(Boolean).join('  ·  ');
+}
+function openItem(file){
+  if(!$('reader').open){
+    $('reader').append($('preview'));
+    $('reader').showModal();
+  }
+  preview(file);
+}
+const reader=add(document.body,'dialog');reader.id='reader';
+reader.setAttribute('aria-label','Archive item');
+add(reader,'button','← Return to profile').onclick=()=>reader.close();
+reader.onclose=()=>{clearPreview();$('library').append($('preview'))};
+function album(el,p){
+  const entries=Object.entries(p.media).sort((a,b)=>Number(b[1][1]==='Profile')-Number(a[1][1]==='Profile'));
+  if(entries.length){
+    add(el,'h2','Pictures & records · '+entries.length);
+    const rail=add(el,'div','','rail');
+    for(const [i,[title,reason]] of entries){
+      const file=tree.files[i], tile=add(rail,'button','','tile');
+      if(file[1]&&/\.(png|jpg)$/i.test(file[0])){
+        const img=add(tile,'img');img.loading='lazy';img.src=file[1];img.alt='';
+      }
+      add(tile,'small',reason);add(tile,'strong',title);
+      tile.onclick=()=>openItem(file);
+    }
+  }
+  if(p.stories.length){
+    const shelf=add(el,'details');add(shelf,'summary','Stories & research · '+p.stories.length);
+    shelf.ontoggle=()=>{
+      if(!shelf.open||shelf.children.length>1)return;
+      for(const [i,j,reason] of p.stories){
+        const file=tree.files[i],part=file[2].split(/\n(?=## )/)[j];
+        const d=add(shelf,'details'),heading=add(d,'summary',part.match(/^#+ (.+)/m)?.[1]||file[0]);
+        add(heading,'small',reason+' · '+file[0]);
+        d.ontoggle=()=>{
+          if(!d.open||d.children.length>1)return;
+          add(d,'button','Open complete account').onclick=()=>openItem(file);
+          readNotes(d,file[0],part);
+        };
+      }
+    };
+  }
+}
