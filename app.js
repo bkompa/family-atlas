@@ -110,12 +110,12 @@ function render(){
   const box=add(el,'div','','focus');
   add(box,'small',label+' / '+p.ref);add(box,'h1',p.name||'Unnamed');
   if(p.generation)add(box,'span',p.generation[1],'gen-tag').title='Direct lines first, otherwise the shortest recorded family route. Includes provisional links.';
-  if(p.branchNotice){
+  for(const gap of p.branchNotices || (p.branchNotice?[p.branchNotice]:[])){
     const notice=add(box,'aside','','branch-notice');
     add(notice,'strong','Possible family connection');
-    add(notice,'p',p.branchNotice.text);
-    const review=add(notice,'button','See '+tree.people[p.branchNotice.target].name+'’s records');
-    review.onclick=()=>choose(p.branchNotice.target);
+    add(notice,'p',gap.text);
+    const review=add(notice,'button','See '+tree.people[gap.target].name+'’s records');
+    review.onclick=()=>choose(gap.target);
   }
   const facts=[...p.facts].sort((a,b)=>rank(a)-rank(b));
   facts.slice(0,2).forEach(x=>add(box,'p',x.replace(/^✳/,'Born ·').replace(/^†/,'Died ·')));
