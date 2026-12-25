@@ -102,6 +102,13 @@ def attach(t, ged):
 
 attach(trees['Kompa'],root/'kompa/Kompa.ged')
 attach(trees['Almon'],root/'almon/Almon-research.ged')
+for t in trees.values():
+    t['credits']={}
+    for p in t['people'].values():
+        for i,(title,reason) in p['media'].items():
+            t['credits'].setdefault(t['files'][i][0],[title,'Tree attachment'])
+for row in csv.DictReader((root/'kompa/artifacts.csv').open()):
+    trees['Kompa']['credits'][row['file']]=[row['item'],'Catalog · '+row['code'],row['source']]
 (output/'trees.json').write_text(json.dumps(trees,ensure_ascii=False))
 
 template = (Path(os.environ.get('GENEALIB_ROOT','/tmp/gl'))/'index.html').read_text()
@@ -159,4 +166,5 @@ for label,path in [('Kompa','kompa/Kompa.ged'),('Almon','almon/Almon-research.ge
     archiveLink.onclick=()=>location.href='index.html#LABEL/'+atlasRefs[id];
     if(location.hash!=='#open') familyBody.append(archiveLink);
     if (displayGraph""".replace('LABEL',label))
+    html=html.replace('</head>', '<style>#atlasWhole,#atlasBack{border:1px solid #adc2b8;border-radius:9px;color:#21594d;background:#fffefa;font-weight:600}#atlasBack{background:#21594d;color:white}</style></head>',1)
     (output/(label+'.html')).write_text(html)
