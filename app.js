@@ -45,6 +45,7 @@ function switchTree(name,ref){
   const overview=add($('trees'),'a','View whole tree ↗','chart');
   overview.href=name+'.html?v=8#all';
   add($("trees"),"a","Map over time ↗","chart mapLink").href=name+".html?v=8#map";
+  if(name==="Almon")add($("trees"),"a","Film and stories ↗","chart").href="film.html";
   const highlights={Almon:['I9000199','IGRL','IDC457'],Kompa:['IWADH','IWAJW','IK121']};
   $('featured').replaceChildren();
   for(const ref of highlights[name]||[]){

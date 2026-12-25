@@ -1,0 +1,22 @@
+<!doctype html><html lang="en"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self'; media-src blob:; img-src data: blob:; base-uri 'none'">
+<title>Family Atlas · Film and stories</title>
+<link rel="stylesheet" href="style.css">
+<style>
+#cinema{max-width:960px;margin:auto;padding:1rem;color:#18334a}video{width:100%;max-height:70vh;background:#102339;border-radius:12px}
+#book{font:19px/1.65 Georgia,serif;overflow-wrap:anywhere}#book img{width:100%;border-radius:12px}
+#book article{display:block;padding:2rem 0;border-top:2px solid #b68c50}#book a{color:#006776;text-decoration:underline}
+#contents{columns:2 320px}#book table{display:block;overflow:auto}#book td{padding:.3em}#cinema select{max-width:100%;padding:.6em}
+[hidden]{display:none!important}
+</style>
+<main id="cinema" hidden>
+<a href="index.html#Almon">← Family Atlas</a> · <button id="lock">Lock</button>
+<h1>Almon family film</h1>
+<video id="movie" controls playsinline hidden></video>
+<button id="load">Load film</button> <span id="progress" role="status"></span>
+<p><select id="scenes" aria-label="Choose a chapter"></select> <a id="read" href="#c0">Read this story ↓</a></p>
+<a href="https://github.com/bkompa/family_trees/releases/tag/almon-film-v1">Download the original film and stories · encrypted archive</a>
+<div id="book"></div></main>
+<script src="auth.js"></script><script src="film.js"></script></html>
