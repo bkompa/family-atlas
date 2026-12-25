@@ -108,6 +108,13 @@ function render(){
   const parents=tree.families.filter(f=>f.children.includes(selected));
   const box=add(el,'div','','focus');
   add(box,'small',label+' / '+p.ref);add(box,'h1',p.name||'Unnamed');
+  if(p.branchNotice){
+    const notice=add(box,'aside','','branch-notice');
+    add(notice,'strong','Possible family connection');
+    add(notice,'p',p.branchNotice.text);
+    const review=add(notice,'button','See '+tree.people[p.branchNotice.target].name+'’s records');
+    review.onclick=()=>choose(p.branchNotice.target);
+  }
   const facts=[...p.facts].sort((a,b)=>rank(a)-rank(b));
   facts.slice(0,2).forEach(x=>add(box,'p',x.replace(/^✳/,'Born ·').replace(/^†/,'Died ·')));
   const actions=add(box,'div','','actions');

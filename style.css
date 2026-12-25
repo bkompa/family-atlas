@@ -56,3 +56,4 @@ body:has(dialog[open]){overflow:hidden}
 .person .extras{color:#54348c;font-weight:650}
 #trees .mapLink{margin-left:0;background:#175c62;color:white}
 body:has(#gate) :is(header,main,footer){display:none}#gate{width:92%}
+.focus .branch-notice{margin:1rem 0;padding:.85rem 1rem;border-left:4px solid #ac6715;border-radius:8px;background:#fff3d8;color:#543511}.focus .branch-notice p{color:inherit;margin:.4rem 0 .65rem}.branch-notice button{white-space:normal;cursor:pointer}
