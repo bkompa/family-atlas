@@ -4,7 +4,7 @@ function add(parent, tag, text='', cls='') {
   const el=document.createElement(tag);
   el.textContent=text; el.className=cls; parent.append(el); return el;
 }
-let archiveKey, trees, tree, label, selected, trail, favorites, onlySaved=false;
+let trees, tree, label, selected, trail, favorites, onlySaved=false;
 const storeKey='family-atlas.stars.v1';
 function restore(){
   try {
@@ -16,28 +16,16 @@ function restore(){
     $('storage').textContent='Saved favorites could not be read on this device.';
   }
 }
-$('unlock').onsubmit=async e=>{
-  e.preventDefault();
-  const hex=$('key').value.trim();
-  if (!/^[0-9a-f]{64}$/i.test(hex)) {
-    $('status').textContent='Paste the full 64-character key.';return;
-  }
-  const submit=$('unlock').querySelector('button');
-  submit.disabled=true; $('status').textContent='Opening archive…';
-  try {
-    const key=await crypto.subtle.importKey('raw',Uint8Array.from(hex.match(/../g),x=>parseInt(x,16)),'AES-GCM',false,['decrypt']);
-    const response=await fetch('trees.bin',{cache:'no-store'});
-    if(!response.ok) throw Error();
-    const bytes=await response.arrayBuffer();
-    const plain=await crypto.subtle.decrypt({name:'AES-GCM',iv:bytes.slice(0,12)},key,bytes.slice(12));
-    trees=JSON.parse(new TextDecoder().decode(plain));
-    archiveKey=key; restore(); switchTree(Object.keys(trees)[0]);
-    $('gate').hidden=true; $('archive').hidden=$('lock').hidden=false;
-  } catch { $('status').textContent='Unable to unlock. Check your key and connection.'; }
-  finally { $('key').value=''; submit.disabled=false; }
-};
-$('lock').onclick=()=>location.reload();
-window.addEventListener('pageshow',e=>{if(e.persisted)location.reload()});
+async function openAtlas(){
+  try{
+    const response=await fetch('trees.json',{cache:'no-cache'});
+    if(!response.ok)throw Error();
+    trees=await response.json();
+    restore();switchTree(Object.keys(trees)[0]);
+    $('status').hidden=true;
+    $('archive').hidden=false;
+  }catch{$('status').textContent='Unable to load the trees. Reload to retry.'}
+}
 function switchTree(name){
   label=name; tree=trees[name]; trail=[]; selected=null; onlySaved=false;
   resetLibrary();
@@ -163,16 +151,20 @@ function readNotes(box,name,text){
   }
   pre.append(text.slice(pos));
 }
-async function preview([name,token]){
+async function preview([name,url]){
   const id=clearPreview(),box=$('preview');
   add(box,'h3',name);
   const status=add(box,'p','Opening…');
   box.scrollIntoView();
   try{
-    const r=await fetch('files/'+token);
+    if(!url){
+      status.textContent='Private research copy. See the folder notes for the AD37 register links and credits.';
+      add(box,'button','Folder notes').onclick=()=>preview(tree.files.find(f=>f[0]==='documents/Chinon/README.md'));
+      return;
+    }
+    const r=await fetch(url,{credentials:'omit'});
     if(!r.ok)throw Error();
-    const b=await r.arrayBuffer();
-    const data=await crypto.subtle.decrypt({name:'AES-GCM',iv:b.slice(0,12),additionalData:new TextEncoder().encode(token)},archiveKey,b.slice(12));
+    const data=await r.arrayBuffer();
     if(id!==request)return;
     status.remove();
     const type=/\.jpg$/i.test(name)?'image/jpeg':/\.png$/i.test(name)?'image/png':'application/octet-stream';
@@ -190,3 +182,5 @@ async function preview([name,token]){
     }
   }catch{if(id===request)add(box,'p','Unable to open this file. Select it again to retry.')}
 }
+
+openAtlas();

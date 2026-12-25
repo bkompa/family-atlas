@@ -8,6 +8,4 @@ cp atlas/{index.html,app.js,style.css,LICENSE,build.py,README.md} ../family-atla
 python atlas/test_viewer.py ../family-atlas
 ```
 
-Testing requires Playwright and Chrome. Publish only these six source files, an empty .nojekyll and the encrypted files directory and trees.bin to the separate Pages repository. Never publish the archive root. Rebuild manually after tree edits. The data is a snapshot of people, families, facts, notes and relationship assessments. All tracked Kompa and Almon files are included. Source repository visibility is independent of viewer encryption.
-
-The builder creates or reuses family-atlas-key.txt beside the source repository. Back it up securely. Anyone with the key can read both trees. Old encrypted releases may remain in Git history. Changing keys cannot revoke earlier copies. Only enter the key on a trusted deployment. The browser uses Web Crypto AES-256-GCM and stores only keyed profile identifiers in localStorage. Favorites survive rebuilds with the same key and profile IDs.
+Testing requires Playwright and Chrome. Publish the six source files, .nojekyll and trees.json. The snapshot is public. Downloads use the public source repository at the build commit. AD37 research copies direct readers to the register notes. Rebuild after committing and pushing archive changes. Keep family-atlas-key.txt outside the repository to preserve existing favorite IDs. Browsers never need the key.

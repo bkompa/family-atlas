@@ -1,7 +1,8 @@
-"""Build the encrypted payload in a separate output directory."""
+"""Build the public snapshot in a separate output directory."""
 import csv, hashlib, hmac, json, os, re, secrets, sys, tempfile
 from pathlib import Path
-from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+import subprocess
+from urllib.parse import quote
 from genealib import tree_data
 
 root = Path(__file__).resolve().parents[1]
@@ -44,26 +45,18 @@ def build(label, path):
     return dict(people=people,families=families,grades=grades)
 
 trees = {k:build(k,root/p) for k,p in [('Kompa','kompa/Kompa.ged'),('Almon','almon/Almon-research.ged')]}
-nonce = secrets.token_bytes(12)
 output = Path(sys.argv[1])
 output.mkdir(exist_ok=True,parents=True)
-import subprocess
-vault = output/'files'
-vault.mkdir(exist_ok=True)
-cipher = AESGCM(key)
-paths = subprocess.check_output(['git','ls-files','-z','kompa','almon'],cwd=root).decode().split('\0')
+subprocess.run(['git','diff','--quiet','HEAD','--','kompa','almon'],cwd=root,check=True)
+rev = subprocess.check_output(['git','rev-parse','HEAD'],cwd=root,text=True).strip()
+paths = subprocess.check_output(['git','ls-files','-z','kompa','almon'],cwd=root).decode().split(chr(0))
 for path in filter(None, paths):
     source = root/path
     if source.resolve()!=source: raise ValueError(path)
-    data = source.read_bytes()
-    token = hmac.digest(key,b'archive:'+hashlib.sha256(data).digest(),'sha256').hex()
-    target = vault/token
-    if not target.exists():
-        iv = secrets.token_bytes(12)
-        target.write_bytes(iv+cipher.encrypt(iv,data,token.encode()))
-    blob = target.read_bytes()
-    assert cipher.decrypt(blob[:12],blob[12:],token.encode())==data
     family,name = path.split('/',1)
-    search = data.decode(errors='replace') if name.endswith('.md') else ''
-    trees[family.title()].setdefault('files',[]).append([name,token,search])
-(output/'trees.bin').write_bytes(nonce+cipher.encrypt(nonce,json.dumps(trees).encode(),None))
+    search = source.read_text(errors='replace') if name.endswith('.md') else ''
+    url = 'https://raw.githubusercontent.com/bkompa/family_trees/'+rev+'/'+quote(path)
+    if path in {'almon/documents/Chinon/'+x for x in ('57.jpg','180.jpg','Signature.png')}:
+        url = None
+    trees[family.title()].setdefault('files',[]).append([name,url,search])
+(output/'trees.json').write_text(json.dumps(trees,ensure_ascii=False))
