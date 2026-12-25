@@ -55,3 +55,4 @@ body:has(dialog[open]){overflow:hidden}
 }
 .person .extras{color:#54348c;font-weight:650}
 #trees .mapLink{margin-left:0;background:#175c62;color:white}
+body:has(#gate) :is(header,main,footer){display:none}#gate{width:92%}

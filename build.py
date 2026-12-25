@@ -1,4 +1,4 @@
-"""Build the public snapshot in a separate output directory."""
+"""Build the encrypted snapshot in a separate output directory."""
 import csv, hashlib, hmac, json, os, re, secrets, sys, tempfile
 from pathlib import Path
 import subprocess
@@ -110,7 +110,17 @@ for t in trees.values():
             t['credits'].setdefault(t['files'][i][0],[title,'Tree attachment'])
 for row in csv.DictReader((root/'kompa/artifacts.csv').open()):
     trees['Kompa']['credits'][row['file']]=[row['item'],'Catalog · '+row['code'],row['source']]
-(output/'trees.json').write_text(json.dumps(trees,ensure_ascii=False))
+import gzip
+from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+password=(root.parent/'family-atlas-password.txt').read_bytes().rstrip(b"\r\n")
+if not password or (output/'trees.json').exists():
+    raise ValueError("Set a password and remove the legacy plaintext release before building")
+salt=secrets.token_bytes(16)
+cipher=AESGCM(hashlib.pbkdf2_hmac('sha256',password,salt,600000))
+def seal(name,text):
+    nonce=secrets.token_bytes(12)
+    (output/(name+'.bin')).write_bytes(salt+nonce+cipher.encrypt(nonce,gzip.compress(text.encode()),name.encode()))
+seal('trees',json.dumps(trees,ensure_ascii=False))
 
 template = (Path(os.environ.get('GENEALIB_ROOT','/tmp/gl'))/'index.html').read_text()
 for label,path in [('Kompa','kompa/Kompa.ged'),('Almon','almon/Almon-research.ged')]:
@@ -169,4 +179,5 @@ for label,path in [('Kompa','kompa/Kompa.ged'),('Almon','almon/Almon-research.ge
     if (displayGraph""".replace('LABEL',label))
     html=html.replace('</head>', '<style>#atlasWhole,#atlasBack{border:1px solid #adc2b8;border-radius:9px;color:#21594d;background:#fffefa;font-weight:600}#atlasBack{background:#21594d;color:white}</style></head>',1)
     from chart import customize
-    (output/(label+".html")).write_text(timeline(customize(html,label,t),label))
+    seal(label,timeline(customize(html,label,t),label))
+    (output/(label+'.html')).write_text(f'''<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><title>Family Atlas</title><link rel="stylesheet" href="style.css?v=8"><body data-tree="{label}"><script defer src="auth.js?v=8"></script></body></html>''')
