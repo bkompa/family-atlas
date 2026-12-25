@@ -80,6 +80,7 @@ function card(parent,id,evidence){
   const btn=add(parent,'button',(favorites.has(p.token)?'★ ':'')+(p.name||'Unnamed'),'person');
   btn.setAttribute('aria-current',selected===id);
   add(btn,'span',life(p)||p.ref);
+  if(p.generation)add(btn,'span',p.generation[0],'gen-tag').title=p.generation[1];
   if(evidence)add(btn,'span',evidence,/disputed|candidate|likely|provisional|unrated|conflict|structure checked/i.test(evidence)?'caution':'grade');
   const extras=[Object.keys(p.media).length&&Object.keys(p.media).length+" artifacts",p.stories.length&&p.stories.length+" readings",(p.notes.length||p.facts.length>2)&&"More facts"].filter(Boolean);if(extras.length)add(btn,"span",extras.join(" · "),"extras");
   btn.onclick=()=>choose(id);
@@ -108,6 +109,7 @@ function render(){
   const parents=tree.families.filter(f=>f.children.includes(selected));
   const box=add(el,'div','','focus');
   add(box,'small',label+' / '+p.ref);add(box,'h1',p.name||'Unnamed');
+  if(p.generation)add(box,'span',p.generation[1],'gen-tag').title='Direct lines first, otherwise the shortest recorded family route. Includes provisional links.';
   if(p.branchNotice){
     const notice=add(box,'aside','','branch-notice');
     add(notice,'strong','Possible family connection');
