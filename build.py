@@ -132,6 +132,39 @@ cipher=AESGCM(hashlib.pbkdf2_hmac('sha256',password,salt,600000))
 def seal(name,text):
     nonce=secrets.token_bytes(12)
     (output/(name+'.bin')).write_bytes(salt+nonce+cipher.encrypt(nonce,gzip.compress(text.encode()),name.encode()))
+if film.exists():
+    # Family originals stay encrypted. No public raw-file URLs are created.
+    encrypted = film.read_bytes()
+    guide = json.loads(gzip.decompress(cipher.decrypt(encrypted[16:28], encrypted[28:], b'film')))
+    attachments = {
+        0: ('Mary Ellen Burke Sullivan', 'I222198229762'),
+        1: ('Three Sullivan generations', 'I222198229724'),
+        2: ('George Sullivan Sr.', 'I222198229724'),
+        3: ('Frank Whalen aboard Reliance, 1925', 'I222198229677'),
+        6: ('Ida Pearson Dunlap · marker', 'I222198229351'),
+        7: ('Marshall Boyd Dunlap · marker', 'I222198229331'),
+        9: ('Ogden wedding, 1901', 'I222198229331 I222198229351'),
+        14: ('Nannie Eunice Thomas · birth application', 'I222198229585 I222198229822 I222198229839'),
+        17: ('John Joseph Almon · school portrait', 'I222198207099'),
+        18: ('Adrienne Marie Almon · wedding at Belmont Abbey', 'IADRA I222198207099 I222198207120'),
+        20: ('Grace Riddle and Malcolm Dunlap · engagement', 'I222198207224 I222198207236'),
+        21: ('Henry Craig Riddle · draft registration', 'I222198229469'),
+    }
+    tree = trees['Almon']
+    people = {p['ref']:p for p in tree['people'].values()}
+    tree['familyImages'] = {}
+    for path, data in guide['files'].items():
+        if not path.startswith('Family-album/'):
+            continue
+        number = int(Path(path).name.split('-')[0])
+        title, refs = attachments.pop(number)
+        idx = len(tree['files'])
+        tree['files'].append([path, '', ''])
+        tree['familyImages'][idx] = data
+        tree['credits'][path] = [title, 'Family album']
+        for ref in refs.split():
+            people[ref]['media'][idx] = [title, 'Family album']
+    assert not attachments, 'Missing family album images'
 seal('trees',json.dumps(trees,ensure_ascii=False))
 
 template = (Path(os.environ.get('GENEALIB_ROOT','/tmp/gl'))/'index.html').read_text()

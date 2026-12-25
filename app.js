@@ -19,6 +19,13 @@ function restore(){
 async function openAtlas(){
   try{
     trees=JSON.parse(await unlockAtlas('trees'));
+    for(const family of Object.values(trees)){
+      for(const [index,encoded] of Object.entries(family.familyImages||{})){
+        const bytes=Uint8Array.from(atob(encoded),c=>c.charCodeAt(0));
+        family.files[index][1]=URL.createObjectURL(new Blob([bytes],{type:'image/jpeg'}));
+      }
+      delete family.familyImages;
+    }
     add(document.querySelector('header'),'button','Lock').onclick=lockAtlas;
     restore();
     const [family,ref,view]=location.hash.slice(1).split('/');
