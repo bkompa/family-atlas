@@ -22,10 +22,16 @@ async function openAtlas(){
     if(!response.ok)throw Error();
     trees=await response.json();
     restore();
-    const [family,ref]=location.hash.slice(1).split('/');
+    const [family,ref,view]=location.hash.slice(1).split('/');
     switchTree(Object.hasOwn(trees,family)?family:Object.keys(trees)[0],ref);
     $('status').hidden=true;
     $('archive').hidden=false;
+    if(view==='biography'&&tree.people[selected].ref===ref){
+      const details=document.querySelector('.focus details');
+      if(details)details.open=true;
+      document.querySelector('[aria-controls=reading]')?.click();
+      history.replaceState(null,'','#'+label+'/'+ref+'/biography');
+    }
     if(ref)$('prev').scrollIntoView();
   }catch{$('status').textContent='Unable to load the trees. Reload to retry.'}
 }
@@ -38,7 +44,7 @@ function switchTree(name,ref){
     btn.setAttribute('aria-pressed',n===name); btn.onclick=()=>switchTree(n);
   }
   const overview=add($('trees'),'a','View whole tree ↗','chart');
-  overview.href=name+'.html?v=5#all';
+  overview.href=name+'.html?v=6#all';
   choose(Object.keys(tree.people).find(id=>tree.people[id].ref===ref)||Object.keys(tree.people)[0],false,false);
 }
 function choose(id,remember=true,scroll=true){
@@ -82,8 +88,8 @@ function render(){
   const facts=[...p.facts].sort((a,b)=>rank(a)-rank(b));
   facts.slice(0,2).forEach(x=>add(box,'p',x.replace(/^✳/,'Born ·').replace(/^†/,'Died ·')));
   const actions=add(box,'div','','actions');
-  const chart=add(actions,'a','Tree from this person ↗','chart');chart.href=label+'.html?v=5#'+p.ref;
-  add(actions,'a','View whole tree ↗','chart').href=label+'.html?v=5#all';
+  const chart=add(actions,'a','Tree from this person ↗','chart');chart.href=label+'.html?v=6#'+p.ref;
+  add(actions,'a','View whole tree ↗','chart').href=label+'.html?v=6#all';
   let saved=favorites.has(p.token);
   const btn=add(actions,'button',saved?'★ Saved':'☆ Save favorite','star');
   btn.setAttribute('aria-pressed',saved);

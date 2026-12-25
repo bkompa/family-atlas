@@ -1868,7 +1868,7 @@ For more information on this, and how to apply and follow the GNU AGPL, see
 <main hidden>
 <h1 class="visually-hidden">Family tree</h1>
 <nav id="tree-controls" aria-label="Tree controls" inert>
-<div id="atlasHead"><strong>Kompa · 896</strong><a href="Almon.html?v=5#all">Almon tree ↗</a></div>
+<div id="atlasHead"><strong>Kompa · 896</strong><a href="Almon.html?v=6#all">Almon tree ↗</a></div>
 <div id="atlasKey" aria-label="Profile content">
 <span data-archive="art">Artifacts</span><span data-archive="read">Reading</span><span data-archive="both">Both</span><span data-archive="notes">More facts</span><span data-archive="basic">Basic</span>
 <div id="atlasInfo" aria-live="polite">Zoom in or select a card to see profile details.</div></div>
@@ -7615,7 +7615,7 @@ function treeProfileFamilies(families, graph) {
 
 function treeProfiles(drawing, families, graph) {
   const ids = [
-    ...Array.from(drawing.querySelectorAll('.person[id] .gallery-link'), link => link.hash.slice(1)),
+    ...Array.from(drawing.querySelectorAll('.person[id] .gallery-link'), link => (link.dataset.localProfile || link.hash).slice(1)),
     ...treeProfileFamilies(families, graph).filter(family => family.notes.length).map(family => family.id)
   ];
   const profiles = [];
@@ -15340,7 +15340,7 @@ function treeSearchIndex(options, originalCards, archive) {
     const id = option.value, card = originalCards.get(id);
     const name = treeSearchField(option.dataset.name);
     const facts = treeSearchFacts(card);
-    const gallery = card.querySelector('.gallery-link')?.getAttribute('href');
+    const gallery = card.querySelector('.gallery-link')?.dataset.localProfile || card.querySelector('.gallery-link')?.getAttribute('href');
     const profile = gallery && document.getElementById(gallery.slice(1));
     const notes = Array.from(profile?.querySelectorAll('p.description') || [], treeSearchField);
     const captions = Array.from(profile?.querySelectorAll('figcaption') || [], treeSearchField);
@@ -17317,6 +17317,11 @@ function renderGroups(tree) {
     if (!hasBiography(person)) continue;
     const profile = addDetails(person,person.name,htmlElement('div'),'profile-'+person.id);
     profile.dataset.person = person.id;
+
+    const bio=document.createElement('a');
+    bio.textContent='Open full biography ↗';
+    bio.href='index.html?v=6#Kompa/'+person.atlasRef+'/biography';
+    profile.querySelector('div').prepend(bio);
     profiles.append(profile);
   }
   for (const family of tree.families) {
@@ -17528,6 +17533,13 @@ function cardFactory(incoming, font, images) {
       addNotes(details,record.notes);
       const gallery = htmlElement('p','','description card-action');
       gallery.append(localLink(record.media.length ? ui('Photos and documents') : ui('Biography'),'profile-'+record.id,'gallery-link'));
+
+      if(record.atlasRef){
+        const link=gallery.querySelector('.gallery-link');
+        link.dataset.localProfile=link.hash;
+        link.href='index.html?v=6#Kompa/'+record.atlasRef+'/biography';
+        link.setAttribute('aria-label','Biography of '+record.name);
+      }
       details.append(gallery);
       body.append(details);
       content.append(body);
@@ -19611,7 +19623,7 @@ async function mountViewer(model, edition, source, template, guided = false) {
     const drawing = simplified ? relationshipDrawing(view) : (branchDrawing ??= relationshipDrawing('detailed'));
     main.querySelector('.branch-collection')?.classList.remove('branch-collection');
     main.classList.toggle('compact-view', simplified);
-    const visibleProfiles = new Set(Array.from(drawing.querySelectorAll('.gallery-link'), link => link.hash.slice(1)));
+    const visibleProfiles = new Set(Array.from(drawing.querySelectorAll('.gallery-link'), link => (link.dataset.localProfile || link.hash).slice(1)));
     for (const profile of profiles) profile.hidden = scoped && !visibleProfiles.has(profile.id);
     if (profileList) profileList.hidden = !profiles.length || (scoped && !visibleProfiles.size);
     const empty = !drawing.querySelector('.person[id]');

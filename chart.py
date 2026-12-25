@@ -48,7 +48,7 @@ function viewerModel(tree) {''')
     }
     traceConnections(trace);""",1)
     html=html.replace("zoom = Math.max(fitScale()/2, Math.min(3, scale));","zoom = Math.max(fitScale()/2, Math.min(3, scale)); viewport.classList.toggle('distant',zoom<0.25);")
-    html=html.replace('<div class="archive-actions">',f'''<div id="atlasHead"><strong>{label} · {len(counts)}</strong><a href="{other}.html?v=5#all">{other} tree ↗</a></div>
+    html=html.replace('<div class="archive-actions">',f'''<div id="atlasHead"><strong>{label} · {len(counts)}</strong><a href="{other}.html?v=6#all">{other} tree ↗</a></div>
 <div id="atlasKey" aria-label="Profile content">
 <span data-archive="art">Artifacts</span><span data-archive="read">Reading</span><span data-archive="both">Both</span><span data-archive="notes">More facts</span><span data-archive="basic">Basic</span>
 <div id="atlasInfo" aria-live="polite">Zoom in or select a card to see profile details.</div></div>
@@ -78,4 +78,22 @@ body:has(main[hidden])::before{content:"Opening family tree…";display:block;pa
 #tree .person[data-archive] summary{font-weight:700;color:#19304a}
 @media(max-width:600px){#atlasHead button{flex:auto}#atlasHead a{margin:0 0 0 auto}#atlasKey{font-size:11px}#atlasInfo{width:100%}}
 </style></head>""",1)
+    # Keep Genealib's internal search/filter target separate from the public link.
+    html=html.replace("link => link.hash.slice(1)", "link => (link.dataset.localProfile || link.hash).slice(1)")
+    html=html.replace("const gallery = card.querySelector('.gallery-link')?.getAttribute('href');",
+                      "const gallery = card.querySelector('.gallery-link')?.dataset.localProfile || card.querySelector('.gallery-link')?.getAttribute('href');")
+    html=html.replace("      details.append(gallery);", """
+      if(record.atlasRef){
+        const link=gallery.querySelector('.gallery-link');
+        link.dataset.localProfile=link.hash;
+        link.href='index.html?v=6#LABEL/'+record.atlasRef+'/biography';
+        link.setAttribute('aria-label','Biography of '+record.name);
+      }
+      details.append(gallery);""".replace('LABEL',label))
+    html=html.replace("    profiles.append(profile);", """
+    const bio=document.createElement('a');
+    bio.textContent='Open full biography ↗';
+    bio.href='index.html?v=6#LABEL/'+person.atlasRef+'/biography';
+    profile.querySelector('div').prepend(bio);
+    profiles.append(profile);""".replace('LABEL',label))
     return html
