@@ -28,7 +28,8 @@ async function openAtlas(){
     }
     add(document.querySelector('header'),'button','Lock').onclick=lockAtlas;
     restore();
-    const [family,ref,view]=location.hash.slice(1).split('/');
+    const [family,requested,view]=location.hash.slice(1).split('/');
+    const ref=family==='Almon' && requested==='IAU32' ? 'IAG0' : requested;
     switchTree(Object.hasOwn(trees,family)?family:Object.keys(trees)[0],ref);
     $('status').hidden=true;
     $('archive').hidden=false;
