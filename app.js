@@ -263,7 +263,7 @@ async function preview(file,scroll=0,hash=''){
       add(box,'button','Folder notes').onclick=()=>openItem(tree.files.find(f=>f[0]==='documents/Chinon/README.md'));
       return;
     }
-    const r=await fetch(url,{credentials:'omit'});
+    const r=name.endsWith('.md') && file[2] ? new Response(file[2]) : await fetch(url,{credentials:'omit'});
     if(!r.ok)throw Error();
     const data=await r.arrayBuffer();
     if(id!==request)return;
