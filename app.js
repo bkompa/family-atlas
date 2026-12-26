@@ -364,13 +364,15 @@ storiesDialog.setAttribute('aria-label','Family stories');
 storiesDialog.onclose=()=>{
   if(location.hash.includes('/stories')||location.hash.includes('/studies'))history.replaceState(null,'','#'+label+'/'+tree.people[selected].ref);
 };
-function showStories(family,person){
+function showStories(family,address){
   storiesDialog.setAttribute('aria-label','Family stories');
   if(label!==family)switchTree(family);
   const room=storiesDialog, find=path=>tree.files.find(f=>f[0]===path);
-  const entries=tree.features||[], story=entries.find(e=>e.person===person);
+  const key=e=>e.person+'~'+encodeURIComponent(e.title);
+  const entries=tree.features||[], story=entries.find(e=>key(e)===address || e.person===address);
+  const person=story?.person;
   const route='#'+family+'/stories';
-  history.replaceState(null,'',route+(story?'/'+person:''));
+  history.replaceState(null,'',route+(story?'/'+key(story):''));
   room.replaceChildren();room.scrollTop=0;
   const bar=add(room,'div','','storyBar');
   if(story)add(bar,'button','← All '+family+' stories').onclick=()=>showStories(family);
@@ -417,9 +419,9 @@ function showStories(family,person){
       if(hits.length)add(list,'h2','Featured stories');
       const grid=add(list,'div','','storyGrid');
       for(const e of hits){
-        const a=add(grid,'a');a.href=route+'/'+e.person;
+        const a=add(grid,'a');a.href=route+'/'+key(e);
         picture(a,e.album[0],'');add(a,'small',e.setting);add(a,'strong',e.title);if(e.distance)add(a,'small',e.distance[0],'gen-tag').title=e.distance[1];
-        a.onclick=ev=>{ev.preventDefault();showStories(family,e.person)};
+        a.onclick=ev=>{ev.preventDefault();showStories(family,key(e))};
       }
       const book=find('Stories.md');
       const chapters=book[2].split(/^## /m).slice(1).filter(match);
