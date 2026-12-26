@@ -40,6 +40,7 @@ async function openAtlas(){
       history.replaceState(null,'','#'+label+'/'+ref+'/biography');
     }
     if(ref)$('prev').scrollIntoView();
+    if(requested==="studies")showStudies(label,view);
     if(requested==="stories")showStories(label,view);
   }catch{$('status').textContent='Unable to load the trees. Reload to retry.'}
 }
@@ -361,9 +362,10 @@ const storiesDialog=add(document.body,'dialog');
 storiesDialog.id='storyRoom';
 storiesDialog.setAttribute('aria-label','Family stories');
 storiesDialog.onclose=()=>{
-  if(location.hash.includes('/stories'))history.replaceState(null,'','#'+label+'/'+tree.people[selected].ref);
+  if(location.hash.includes('/stories')||location.hash.includes('/studies'))history.replaceState(null,'','#'+label+'/'+tree.people[selected].ref);
 };
 function showStories(family,person){
+  storiesDialog.setAttribute('aria-label','Family stories');
   if(label!==family)switchTree(family);
   const room=storiesDialog, find=path=>tree.files.find(f=>f[0]===path);
   const entries=tree.features||[], story=entries.find(e=>e.person===person);
@@ -381,6 +383,10 @@ function showStories(family,person){
   if(story){
     add(page,'small',story.setting);
     add(page,'h1',story.title);
+    if(story.distance){
+      add(page,'span',story.distance[0],'gen-tag');
+      add(page,'p',story.distance[1],'muted');
+    }
     const p=Object.values(tree.people).find(p=>p.ref===person);
     const profile=add(page,'a','Open '+p.name+'’s profile →');
     profile.href='#'+family+'/'+person;
@@ -407,11 +413,12 @@ function showStories(family,person){
       list.replaceChildren();
       const match=s=>s.toLowerCase().includes(search.value.trim().toLowerCase());
       const hits=entries.filter(e=>match(e.title+' '+e.setting+' '+e.body));
+      add(list,'p','Distances describe linked family profiles, including tentative branches. Open a story to see whose generation is shown.','muted');
       if(hits.length)add(list,'h2','Featured stories');
       const grid=add(list,'div','','storyGrid');
       for(const e of hits){
         const a=add(grid,'a');a.href=route+'/'+e.person;
-        picture(a,e.album[0],'');add(a,'small',e.setting);add(a,'strong',e.title);
+        picture(a,e.album[0],'');add(a,'small',e.setting);add(a,'strong',e.title);if(e.distance)add(a,'small',e.distance[0],'gen-tag').title=e.distance[1];
         a.onclick=ev=>{ev.preventDefault();showStories(family,e.person)};
       }
       const book=find('Stories.md');
@@ -419,6 +426,8 @@ function showStories(family,person){
       if(chapters.length)add(list,'h2','Family story book · '+chapters.length+' chapters');
       for(const chapter of chapters){
         const b=add(list,'button',chapter.split('\n')[0],'chapterRow');
+        const distance=tree.chapterDistances?.[chapter.split('\n')[0].trim()];
+        if(distance)add(b,'small',distance,'gen-tag').style.display='block';
         b.onclick=()=>openItem(['Stories.md',book[1],'## '+chapter]);
       }
       if(!hits.length&&!chapters.length)add(list,'p','No matching stories. Try another name or place.');
@@ -430,4 +439,53 @@ function showStories(family,person){
 }
 for(const a of $('storyLinks').querySelectorAll('a'))a.onclick=e=>{
   e.preventDefault();showStories(a.hash.slice(1).split('/')[0]);
+};
+
+function showStudies(family,requested){
+  if(label!==family)switchTree(family);
+  const room=storiesDialog, route='#'+family+'/studies', dates=tree.studies||{};
+  const files=tree.files.filter(f=>Object.hasOwn(dates,f[0])).sort((a,b)=>dates[b[0]]-dates[a[0]]||a[0].localeCompare(b[0]));
+  history.replaceState(null,'',route);
+  room.setAttribute('aria-label',family+' studies');
+  room.replaceChildren();
+  const bar=add(room,'div','','storyBar');
+  add(bar,'button','Family stories').onclick=()=>showStories(family);
+  add(bar,'button','Close').onclick=()=>room.close();
+  const page=add(room,'section','','storyPage');
+  add(page,'h1',family+' studies');
+  add(page,'p','Research notebooks, source lists and family records. Most recently edited first.');
+  const search=add(page,'input');
+  search.type='search';search.placeholder='Search names, places or sources';
+  search.setAttribute('aria-label','Search studies');
+  const count=add(page,'p');count.setAttribute('aria-live','polite');
+  const list=add(page,'div');
+  function open(file){
+    history.replaceState(null,'',route+'/'+encodeURIComponent(file[0]));
+    openItem(file);
+    reader.addEventListener('close',()=>{if(room.open)history.replaceState(null,'',route)},{once:true});
+  }
+  const fold=s=>s.normalize('NFD').replace(/\p{M}/gu,'').toLowerCase();
+  function render(){
+    list.replaceChildren();
+    const q=fold(search.value.trim());
+    for(const file of files){
+      const [path,,body]=file;
+      if(q&&!fold(path+' '+body).includes(q))continue;
+      const title=body.match(/^#\s+(.+)/m)?.[1]||path;
+      const row=add(list,'button',title,'chapterRow');
+      row.style.overflowWrap='anywhere';
+      const date=dates[path]?new Date(dates[path]*1000).toLocaleDateString(): '';
+      add(row,'small',path+' · '+date).style.display='block';
+      row.onclick=()=>open(file);
+    }
+    count.textContent=list.childElementCount+' matching notebooks';
+  }
+  search.oninput=render;render();
+  if(!room.open)room.showModal();
+  room.scrollTop=0;
+  const file=files.find(f=>encodeURIComponent(f[0])===requested);
+  if(file)open(file);
+}
+for(const a of $('studyLinks').querySelectorAll('a'))a.onclick=e=>{
+  e.preventDefault();showStudies(a.hash.slice(1).split('/')[0]);
 };

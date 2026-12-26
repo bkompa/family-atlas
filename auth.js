@@ -20,7 +20,16 @@ async function unlockAtlas(name){
         if(!payload){
           const response=await fetch(name+'.bin',{cache:'no-cache'});
           if(!response.ok)throw Error();
-          payload=new Uint8Array(await response.arrayBuffer());
+          let bytes=new Uint8Array(await response.arrayBuffer());
+          if(name==='trees'&&bytes.length===6&&new TextDecoder().decode(bytes.slice(0,5))==='ATLAS'){
+            const parts=await Promise.all(Array.from({length:bytes[5]},async (_,i)=>{
+              const r=await fetch('trees-'+i+'.bin',{cache:'no-cache'});
+              if(!r.ok)throw Error();
+              return r.arrayBuffer();
+            }));
+            bytes=new Uint8Array(await new Blob(parts).arrayBuffer());
+          }
+          payload=bytes;
         }
         let raw;
         if(cached)raw=new Uint8Array(JSON.parse(cached));
