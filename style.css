@@ -59,3 +59,21 @@ body:has(#gate) :is(header,main,footer){display:none}#gate{width:92%}
 .focus .branch-notice{margin:1rem 0;padding:.85rem 1rem;border-left:4px solid #ac6715;border-radius:8px;background:#fff3d8;color:#543511}.focus .branch-notice p{color:inherit;margin:.4rem 0 .65rem}.branch-notice button{white-space:normal;cursor:pointer}
 .person .gen-tag,.focus .gen-tag{display:inline-block;color:#174e55;background:#e0f2ef;border-radius:7px;padding:3px 7px;font:600 12px/1.45 system-ui;margin:3px 0}
 .person .card-event{display:block;white-space:normal;overflow-wrap:anywhere;line-height:1.4;margin:3px 0}.person:has(.card-event){height:auto;max-height:none}
+#storyLinks{display:grid;grid-template-columns:1fr 1fr;gap:.65rem;margin:.8rem 0}
+#storyLinks a{background:#13566a;color:white;border-radius:12px;padding:1.1rem;font:bold clamp(1rem,2vw,1.4rem) Georgia,serif;text-decoration:none}
+#storyLinks a:last-child{background:#843d51}
+#storyRoom{width:min(1050px,96vw);max-height:93dvh;padding:0;border:0;border-radius:16px;background:#faf8f2;color:#193742;overflow:auto}
+#storyRoom::backdrop{background:#102935ab}
+.storyBar{display:flex;align-items:center;justify-content:space-between;padding:.7rem 1.3rem;background:#173e4b;color:white;position:sticky;top:0;z-index:2}
+.storyPage{padding:clamp(1rem,4vw,2.4rem);overflow-wrap:anywhere}
+.storyPage h1{font:700 clamp(1.8rem,4vw,3rem) Georgia,serif;margin:.4rem 0 1rem}
+.storyPage input{width:100%;padding:.8rem}
+.storyGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(245px,100%),1fr));gap:1rem}
+.storyGrid a{display:grid;align-content:start;gap:.5rem;background:white;color:#163e4c;border:1px solid #ced7d5;border-radius:12px;overflow:hidden;padding-bottom:1rem;text-decoration:none}
+.storyGrid a:hover,.chapterRow:hover{outline:2px solid #388194}
+.storyGrid img{width:100%;height:165px;object-fit:cover}
+.storyGrid :is(strong,small){padding:0 1rem}.storyGrid strong{font:bold 1.25rem Georgia,serif}
+.storyGallery{display:flex;overflow:auto;gap:.7rem;padding:1.3rem 0}.storyGallery button{flex:0 0 185px;white-space:normal;font-size:.85rem}
+.storyGallery img{display:block;width:100%;height:130px;object-fit:contain}
+.storyPage .prose{max-width:75ch;overflow:auto;margin:1rem auto;line-height:1.65}
+.storyPage .prose img{max-width:100%;height:auto}.chapterRow{display:block;width:100%;text-align:left;margin:.35rem 0;white-space:normal}

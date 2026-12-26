@@ -21,7 +21,7 @@ async function openAtlas(){
     trees=JSON.parse(await unlockAtlas('trees'));
     for(const family of Object.values(trees)){
       for(const [index,encoded] of Object.entries(family.familyImages||{})){
-        const bytes=Uint8Array.from(atob(encoded),c=>c.charCodeAt(0));
+        const bytes=Uint8Array.fromBase64 ? Uint8Array.fromBase64(encoded) : Uint8Array.from(atob(encoded),c=>c.charCodeAt(0));
         family.files[index][1]=URL.createObjectURL(new Blob([bytes],{type:'image/jpeg'}));
       }
       delete family.familyImages;
@@ -40,6 +40,7 @@ async function openAtlas(){
       history.replaceState(null,'','#'+label+'/'+ref+'/biography');
     }
     if(ref)$('prev').scrollIntoView();
+    if(requested==="stories")showStories(label,view);
   }catch{$('status').textContent='Unable to load the trees. Reload to retry.'}
 }
 function switchTree(name,ref){
@@ -355,3 +356,78 @@ function album(el,p,stories){
     };
   }
 }
+
+const storiesDialog=add(document.body,'dialog');
+storiesDialog.id='storyRoom';
+storiesDialog.setAttribute('aria-label','Family stories');
+storiesDialog.onclose=()=>{
+  if(location.hash.includes('/stories'))history.replaceState(null,'','#'+label+'/'+tree.people[selected].ref);
+};
+function showStories(family,person){
+  if(label!==family)switchTree(family);
+  const room=storiesDialog, find=path=>tree.files.find(f=>f[0]===path);
+  const entries=tree.features||[], story=entries.find(e=>e.person===person);
+  const route='#'+family+'/stories';
+  history.replaceState(null,'',route+(story?'/'+person:''));
+  room.replaceChildren();room.scrollTop=0;
+  const bar=add(room,'div','','storyBar');
+  if(story)add(bar,'button','← All '+family+' stories').onclick=()=>showStories(family);
+  else add(bar,'strong',family+' family archive');
+  add(bar,'button','Close').onclick=()=>room.close();
+  const page=add(room,'article','','storyPage');
+  function picture(parent,path,alt){
+    const img=add(parent,'img');img.alt=alt;img.loading='lazy';img.src=find(path)[1];
+  }
+  if(story){
+    add(page,'small',story.setting);
+    add(page,'h1',story.title);
+    const p=Object.values(tree.people).find(p=>p.ref===person);
+    const profile=add(page,'a','Open '+p.name+'’s profile →');
+    profile.href='#'+family+'/'+person;
+    profile.onclick=e=>{e.preventDefault();room.close();switchTree(family,person);$('prev').scrollIntoView()};
+    const gallery=add(page,'div','','storyGallery');
+    const album=story.album.map(find);
+    for(const idx of Object.keys(p.media||{})){
+      const file=tree.files[idx];
+      if(file?.[0].startsWith('Family-album/') && file[1]?.startsWith('blob:') && !album.includes(file))album.push(file);
+    }
+    for(const file of album){
+      const b=add(gallery,'button');
+      const caption=tree.credits?.[file[0]]?.[0]||file[0].split('/').pop();
+      picture(b,file[0],caption);add(b,'span',caption);
+      b.onclick=()=>openItem(file,album);
+    }
+    readNotes(page,story.path,story.body.replace(/^# [^\n]+\n/,''));
+    add(page,'button','Open complete source notebook').onclick=()=>openItem(find(story.path));
+  }else{
+    add(page,'h1',family+' stories');
+    const search=add(page,'input');search.type='search';search.placeholder='Search names, places and stories';search.setAttribute('aria-label',search.placeholder);
+    const list=add(page,'div');
+    function renderStories(){
+      list.replaceChildren();
+      const match=s=>s.toLowerCase().includes(search.value.trim().toLowerCase());
+      const hits=entries.filter(e=>match(e.title+' '+e.setting+' '+e.body));
+      if(hits.length)add(list,'h2','Featured stories');
+      const grid=add(list,'div','','storyGrid');
+      for(const e of hits){
+        const a=add(grid,'a');a.href=route+'/'+e.person;
+        picture(a,e.album[0],'');add(a,'small',e.setting);add(a,'strong',e.title);
+        a.onclick=ev=>{ev.preventDefault();showStories(family,e.person)};
+      }
+      const book=find('Stories.md');
+      const chapters=book[2].split(/^## /m).slice(1).filter(match);
+      if(chapters.length)add(list,'h2','Family story book · '+chapters.length+' chapters');
+      for(const chapter of chapters){
+        const b=add(list,'button',chapter.split('\n')[0],'chapterRow');
+        b.onclick=()=>openItem(['Stories.md',book[1],'## '+chapter]);
+      }
+      if(!hits.length&&!chapters.length)add(list,'p','No matching stories. Try another name or place.');
+    }
+    search.oninput=renderStories;renderStories();
+  }
+  if(!room.open)room.showModal();
+  bar.querySelector('button').focus();room.scrollTop=0;
+}
+for(const a of $('storyLinks').querySelectorAll('a'))a.onclick=e=>{
+  e.preventDefault();showStories(a.hash.slice(1).split('/')[0]);
+};
