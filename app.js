@@ -223,6 +223,10 @@ function readNotes(box,name,text){
     if(!href)continue;
     try{
       const url=new URL(href,'https://archive.invalid/'+name);
+      const repo='/bkompa/family_trees/blob/main/'+label.toLowerCase()+'/';
+      if(url.origin==='https://github.com'&&url.pathname.startsWith(repo)){
+        url.hostname='archive.invalid';url.pathname='/'+url.pathname.slice(repo.length);
+      }
       if(url.origin==='https://archive.invalid'){
         const path=decodeURIComponent(url.pathname.slice(1));
         const target=tree.files.find(f=>f[0]===path||f[0]===path+'README.md');
@@ -232,6 +236,7 @@ function readNotes(box,name,text){
           link=document.createElement('button');node.replaceWith(link);
           if(target[1]){node.loading='lazy';node.src=target[1];link.append(node)}
           link.append(node.alt||target[0]);
+          if(tree.credits?.[path]?.[0]?.startsWith("AD37"))add(link,"small",tree.credits[path][0]);
         }else node.href='#preview';
         link.onclick=e=>{e.preventDefault();e.stopPropagation();openItem(target,[],url.hash)};
       }else if(!image&&['https:','http:'].includes(url.protocol)){
@@ -250,7 +255,7 @@ async function preview(file,scroll=0,hash=''){
   position.textContent=index<0?'Linked item':(index+1)+' / '+group.length;
   const id=clearPreview(),box=$('preview');
   const credit=tree.credits?.[name];
-  const meta=tree.people[selected].media[tree.files.indexOf(file)]||credit;
+  const meta=credit?.[0]?.startsWith('AD37')?credit:tree.people[selected].media[tree.files.indexOf(file)]||credit;
   add(box,'small',label+' / '+name);
   add(box,'h2',meta?.[0]||name.split('/').pop());
   if(meta)add(box,'p',meta[1],'muted');
@@ -271,9 +276,9 @@ async function preview(file,scroll=0,hash=''){
     const data=await r.arrayBuffer();
     if(id!==request)return;
     status.remove();
-    const type=/\.jpg$/i.test(name)?'image/jpeg':/\.png$/i.test(name)?'image/png':'application/octet-stream';
+    const type=/\.webp$/i.test(name)?'image/webp':/\.gif$/i.test(name)?'image/gif':/\.jpe?g$/i.test(name)?'image/jpeg':/\.png$/i.test(name)?'image/png':'application/octet-stream';
     objectURL=URL.createObjectURL(new Blob([data],{type}));
-    const link=add(box,'a','Download original');link.href=objectURL;link.download=name.split('/').pop();
+    const link=add(box,'a',tree.reduced?.includes(tree.files.indexOf(file))?'Download optimized scan':'Download original');link.href=objectURL;link.download=name.split('/').pop();
     const folder=name.slice(0,name.lastIndexOf('/')+1);
     const notes=tree.files.find(f=>f[0]===folder+'README.md');
     if(notes&&notes[0]!==name)add(box,'button','Folder notes').onclick=()=>openItem(notes);
@@ -335,7 +340,7 @@ function album(el,p,stories){
     const rail=add(el,'div','','rail');
     for(const [i,[title,reason]] of entries){
       const file=tree.files[i], tile=add(rail,'button','','tile');
-      if(file[1]&&/\.(png|jpg)$/i.test(file[0])){
+      if(file[1]&&/\.(png|jpe?g|webp|gif)$/i.test(file[0])){
         const img=add(tile,'img');img.loading='lazy';img.src=file[1];img.alt='';
       }
       add(tile,'small',reason);add(tile,'strong',title);
