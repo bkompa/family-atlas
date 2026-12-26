@@ -18,33 +18,54 @@ async function unlockAtlas(name){
       form.hidden=true;msg.textContent='Opening…';
       try{
         if(!payload){
-          const response=await fetch(name+'.bin',{cache:'no-cache'});
-          if(!response.ok)throw Error();
-          let bytes=new Uint8Array(await response.arrayBuffer());
-          if(name==='trees'&&bytes.length===6&&new TextDecoder().decode(bytes.slice(0,5))==='ATLAS'){
-            const parts=await Promise.all(Array.from({length:bytes[5]},async (_,i)=>{
-              const r=await fetch('trees-'+i+'.bin',{cache:'no-cache'});
+          async function get(url){
+            const controller=new AbortController();
+            const timer=setTimeout(()=>controller.abort(),120000);
+            try{
+              const r=await fetch(url,{cache:'no-store',signal:controller.signal});
               if(!r.ok)throw Error();
-              return r.arrayBuffer();
-            }));
-            bytes=new Uint8Array(await new Blob(parts).arrayBuffer());
+              return new Uint8Array(await r.arrayBuffer());
+            }finally{clearTimeout(timer)}
           }
-          payload=bytes;
+          if(name==='trees'){
+            const manifest=JSON.parse(new TextDecoder().decode(await get('release.bin?t='+Date.now())));
+            const {length,size,hashes}=manifest;
+            if(!Number.isSafeInteger(length)||length<=28||length>512*1024*1024||
+               size!==40*1024*1024||hashes.length!==Math.ceil(length/size))throw Error();
+            const all=new Uint8Array(length);
+            for(let i=0;i<hashes.length;i++){
+              msg.textContent='Downloading family archive · part '+(i+1)+' of '+hashes.length+' ('+Math.ceil(length/1048576)+' MB total)…';
+              const url='trees-'+i+'.bin?v='+hashes[i];
+              for(let retry=0;retry<2;retry++){
+                const part=await get(url+(retry?'&retry='+Date.now():''));
+                const digest=await crypto.subtle.digest('SHA-256',part);
+                const actual=Array.from(new Uint8Array(digest),x=>x.toString(16).padStart(2,'0')).join('');
+                if(actual===hashes[i] && part.length===Math.min(size,length-i*size)){
+                  all.set(part,i*size);break;
+                }
+                if(retry)throw new Error('release');
+              }
+            }
+            payload=all;
+          }else payload=await get(name+'.bin?t='+Date.now());
         }
+        msg.textContent='Unlocking archive…';
         let raw;
         if(cached)raw=new Uint8Array(JSON.parse(cached));
         else{
-          const material=await crypto.subtle.importKey('raw',enc.encode(input.value),'PBKDF2',false,['deriveBits']);
+          const material=await crypto.subtle.importKey('raw',enc.encode(input.value.trim()),'PBKDF2',false,['deriveBits']);
           raw=new Uint8Array(await crypto.subtle.deriveBits({name:'PBKDF2',salt:payload.slice(0,16),iterations:600000,hash:'SHA-256'},material,256));
         }
         input.value='';
         const key=await crypto.subtle.importKey('raw',raw,'AES-GCM',false,['decrypt']);
-        const bytes=await crypto.subtle.decrypt({name:'AES-GCM',iv:payload.slice(16,28),additionalData:enc.encode(name)},key,payload.slice(28));
+        const bytes=await crypto.subtle.decrypt({name:'AES-GCM',iv:payload.slice(16,28),additionalData:enc.encode(name)},key,payload.subarray(28));
+        payload=null;msg.textContent="Preparing profiles and pictures…";
         const text=await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).text();
         try{sessionStorage.setItem(sessionName,JSON.stringify(Array.from(raw)))}catch{}
         gate.remove();resolve(text);
       }catch(error){
-        msg.textContent=error.name==='OperationError'?(cached?'Please unlock this release again.':'Incorrect password. Try again.'):'Unable to open the archive. Check your connection and use a current browser.';
+        if(cached)try{sessionStorage.removeItem(sessionName)}catch{}
+        msg.textContent=error.message==='release'?'The archive changed while downloading. Please retry.':error.name==='OperationError'?(cached?'Please unlock this release again.':'Incorrect password. Try again.'):'Unable to open the archive. Check your connection and use a current browser.';
         form.hidden=false;input.focus();
       }
     }
