@@ -84,7 +84,7 @@ function card(parent,id,evidence){
   btn.setAttribute('aria-current',selected===id);
   for(const event of p.events||[life(p)||p.ref])add(btn,'span',event,'card-event');
   if(p.generation)add(btn,'span',p.generation[0],'gen-tag').title=p.generation[1];
-  if(evidence)add(btn,'span',evidence,/disputed|candidate|likely|provisional|unrated|conflict|structure checked/i.test(evidence)?'caution':'grade');
+  if(evidence)add(btn,'span',evidence,/plausible|disputed|candidate|likely|provisional|unrated|conflict|structure checked/i.test(evidence)?'caution':'grade');
   const extras=[Object.keys(p.media).length&&Object.keys(p.media).length+" artifacts",p.stories.length&&p.stories.length+" readings",(p.notes.length||p.facts.length>2)&&"More facts"].filter(Boolean);if(extras.length)add(btn,"span",extras.join(" · "),"extras");
   btn.onclick=()=>choose(id);
 }
