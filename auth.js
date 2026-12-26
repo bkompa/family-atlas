@@ -6,16 +6,30 @@ function lockAtlas(){
 }
 window.addEventListener('pageshow',e=>{if(e.persisted&&!sessionStorage.getItem(sessionName))location.reload()});
 async function unlockAtlas(name){
+  if(name==='trees'&&!new URLSearchParams(location.search).has('full'))name='compact';
   const gate=document.createElement('section');
   gate.id='gate';
   gate.innerHTML='<small>Family Atlas</small><h1>Open the family archive</h1><form><label for="password">Family password</label><input id="password" type="password" autocomplete="current-password" required><button class="primary">Unlock</button></form><p role="status">Unlock both trees in this tab.</p>';
   document.body.prepend(gate);
   const form=gate.querySelector('form'),input=form.querySelector('input'),msg=gate.querySelector('p');
+  if(name==='compact'||name==='trees'){
+    const compact=name==='compact',url=new URL(location.href);
+    if(compact)url.searchParams.set('full','1');else url.searchParams.delete('full');
+    const switcher=document.createElement('a');
+    switcher.href=url.href;
+    switcher.textContent=compact?'Open with full-size images':'Open the smaller archive';
+    gate.append(switcher);
+    if(compact)msg.textContent='Both trees, stories and studies with smaller image previews.';
+    const option=document.createElement('button');
+    option.textContent=compact?'Full-size images':'Smaller images';
+    option.onclick=()=>{url.hash=location.hash;location.href=url.href};
+    document.querySelector('header').append(option);
+  }
   const enc=new TextEncoder();
   let payload;
   return new Promise(resolve=>{
     async function attempt(cached){
-      form.hidden=true;msg.textContent='Opening…';
+      form.hidden=true;msg.textContent='Downloading encrypted archive…';
       try{
         if(!payload){
           async function get(url){
@@ -23,7 +37,7 @@ async function unlockAtlas(name){
             const timer=setTimeout(()=>controller.abort(),120000);
             try{
               const r=await fetch(url,{cache:'no-store',signal:controller.signal});
-              if(!r.ok)throw Error();
+              if(!r.ok)throw new Error('HTTP '+r.status);
               return new Uint8Array(await r.arrayBuffer());
             }finally{clearTimeout(timer)}
           }
@@ -60,12 +74,12 @@ async function unlockAtlas(name){
         const key=await crypto.subtle.importKey('raw',raw,'AES-GCM',false,['decrypt']);
         const bytes=await crypto.subtle.decrypt({name:'AES-GCM',iv:payload.slice(16,28),additionalData:enc.encode(name)},key,payload.subarray(28));
         payload=null;msg.textContent="Preparing profiles and pictures…";
-        const text=await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).text();
+        const text=name==='compact'?new TextDecoder().decode(bytes):await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).text();
         try{sessionStorage.setItem(sessionName,JSON.stringify(Array.from(raw)))}catch{}
         gate.remove();resolve(text);
       }catch(error){
         if(cached)try{sessionStorage.removeItem(sessionName)}catch{}
-        msg.textContent=error.message==='release'?'The archive changed while downloading. Please retry.':error.name==='OperationError'?(cached?'Please unlock this release again.':'Incorrect password. Try again.'):'Unable to open the archive. Check your connection and use a current browser.';
+        msg.textContent=error.message==='release'?'The archive changed while downloading. Please retry.':error.name==='OperationError'?(cached?'Please unlock this release again.':'Incorrect password. Try again.'):msg.textContent.replace('…','')+' failed ('+(error.message.startsWith('HTTP ')?error.message:error.name)+'). Retry or switch archive size below.';
         form.hidden=false;input.focus();
       }
     }
