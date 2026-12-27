@@ -529,7 +529,7 @@ function directView(){
   add(pick,'option','Jump to ancestor…').value='';
   const zoom=add(bar,'input');zoom.type='range';zoom.min=1;zoom.max=130;zoom.setAttribute('aria-label','Zoom');
   const home=add(bar,'button','Root'),fit=add(bar,'button','Fit all');
-  add(d,'small','Older generations → · Includes tentative links. Hover or focus to trace back. Select a card for its bibliography.');
+  add(d,'small','Drag to pan · Parents → · Includes tentative links. Hover or focus to trace back. Select a card for its bibliography.');
   const port=add(d,'div','','pedPort'),size=add(port,'div','','pedSize'),board=add(size,'div','','pedBoard');
   const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');board.append(svg);
   d.showModal();
@@ -560,12 +560,72 @@ function directView(){
     el.onmouseenter=el.onfocus=()=>trace(n);
   }
   const w=250,h=Math.max(...nodes.map(n=>n.el.offsetHeight)),dx=w+90,dy=h+24;
-  const W=levels.length*dx,H=Math.max(...levels.map(l=>l.size))*dy;
+  // Pack sibling subtrees where their contours touch. Shared ancestors
+  // occupy one slot on the first path, with all other links still drawn.
+  for(const n of nodes)n.above=[];
+  for(const n of nodes.slice(1))n.links[0].child.above.push(n);
+  function pack(n){
+    const lo=[],hi=[];
+    for(const p of n.above){
+      const branch=pack(p);
+      p.offset=0;
+      for(let i=0;i<Math.min(hi.length,branch.lo.length);i++)
+        p.offset=Math.max(p.offset,hi[i]+dy-branch.lo[i]);
+      branch.lo.forEach((v,i)=>{
+        lo[i]??=v+p.offset;
+        hi[i]=branch.hi[i]+p.offset;
+      });
+    }
+    const center=hi.length?hi[0]/2:0;
+    for(const p of n.above)p.offset-=center;
+    return {lo:[0,...lo.map(v=>v-center)],hi:[0,...hi.map(v=>v-center)]};
+  }
+  const bounds=pack(nodes[0]),top=Math.min(...bounds.lo);
+  const W=levels.length*dx,H=Math.max(...bounds.hi)-top+dy;
   board.style.width=W+'px';board.style.height=H+'px';
+  port.style.cursor='grab';port.style.userSelect='none';
+  port.ondragstart=e=>e.preventDefault();
+  let drag=null,moved=false;
+  port.onpointerdown=e=>{
+    moved=false;
+    if(e.pointerType==='touch'||e.button!==0)return;
+    drag={id:e.pointerId,x:e.clientX,y:e.clientY,left:port.scrollLeft,top:port.scrollTop};
+    e.target.setPointerCapture(e.pointerId);
+  };
+  port.onpointermove=e=>{
+    if(drag?.id!==e.pointerId)return;
+    const x=e.clientX-drag.x,y=e.clientY-drag.y;
+    if(!moved && Math.hypot(x,y)<5)return;
+    moved=true;port.style.cursor='grabbing';
+    port.scrollTo(drag.left-x,drag.top-y);
+  };
+  port.onlostpointercapture=()=>{drag=null;port.style.cursor='grab'};
+  port.addEventListener('click',e=>{
+    if(moved && e.detail){e.preventDefault();e.stopPropagation();moved=false}
+  },true);
+  // Bring wide forks closer to the child without reversing branch order.
+  for(const n of nodes)n.y=n.g?n.links[0].child.y+n.offset:12-top;
   for(const level of levels){
-    let y=(H-level.size*dy)/2+12;
-    for(const n of level.values()){
-      n.x=n.g*dx+45;n.y=y;y+=dy;
+    const row=[...level.values()].sort((a,b)=>a.y-b.y);
+    // Project desired positions onto the minimum spacing constraint.
+    const groups=[];
+    row.forEach((n,i)=>{
+      const child=n.links[0]?.child;
+      const target=child?child.y+Math.max(-dy,Math.min(dy,n.offset)):n.y;
+      groups.push({sum:target-i*dy,count:1});
+      while(groups.length>1){
+        const b=groups.at(-1),a=groups.at(-2);
+        if(a.sum/a.count<=b.sum/b.count)break;
+        a.sum+=b.sum;a.count+=b.count;groups.pop();
+      }
+    });
+    let i=0;
+    for(const group of groups){
+      const start=Math.max(12,Math.min(H-row.length*dy+12,group.sum/group.count));
+      for(let j=0;j<group.count;j++,i++)row[i].y=start+i*dy;
+    }
+    for(const n of row){
+      n.x=n.g*dx+45;
       Object.assign(n.el.style,{left:n.x+'px',top:n.y+'px',height:h+'px'});
       for(const l of n.links){
         const line=l.line=document.createElementNS(svg.namespaceURI,'path');
