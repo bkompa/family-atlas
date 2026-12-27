@@ -633,6 +633,7 @@ function directView(){
       Object.assign(n.el.style,{left:n.x+'px',top:n.y+'px',height:h+'px'});
       for(const l of n.links){
         const line=l.line=document.createElementNS(svg.namespaceURI,'path');
+        line.dataset.archive=n.el.dataset.archive;
         const x=l.child.x+w,y1=l.child.y+h/2,y2=n.y+h/2;
         line.setAttribute('d','M'+x+' '+y1+' C'+(x+45)+' '+y1+' '+(x+45)+' '+y2+' '+n.x+' '+y2);
         const title=document.createElementNS(svg.namespaceURI,'title');title.textContent=l.grade;line.append(title);svg.append(line);

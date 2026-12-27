@@ -102,3 +102,6 @@ dialog.pedigree[open]{display:flex;flex-direction:column;gap:8px;padding:12px;wi
 .pedBoard.distant .person .card-event{color:white}
 .pedBoard.distant .person.lit{outline-width:9px}
 .pedPort{background:white}
+.pedBoard path:not(.lit){stroke:var(--tone);stroke-width:4}
+.pedBoard button.person{border-left-width:10px}
+.pedBoard:not(.distant) button.person{box-shadow:inset 0 0 0 1px var(--tone)}
