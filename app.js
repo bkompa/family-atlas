@@ -530,6 +530,9 @@ function directView(){
   const zoom=add(bar,'input');zoom.type='range';zoom.min=1;zoom.max=130;zoom.setAttribute('aria-label','Zoom');
   const home=add(bar,'button','Root'),fit=add(bar,'button','Fit all');
   add(d,'small','Drag to pan · Parents → · Includes tentative links. Hover or focus to trace back. Select a card for its bibliography.');
+  const key=add(d,'div','','pedKey');
+  for(const [kind,text] of Object.entries({art:'Artifacts',read:'Readings',both:'Both',notes:'More facts',basic:'Basic'}))
+    add(key,'span',text).dataset.archive=kind;
   const port=add(d,'div','','pedPort'),size=add(port,'div','','pedSize'),board=add(size,'div','','pedBoard');
   const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');board.append(svg);
   d.showModal();
@@ -555,7 +558,8 @@ function directView(){
     const el=n.el=board.lastChild;
     el.querySelector('.gen-tag')?.remove();
     const tag=add(el,'span',n.g?'G+'+n.g:'Root','gen-tag');el.prepend(tag);for(const badge of el.querySelectorAll(".grade,.caution,.extras"))el.insertBefore(badge,el.querySelector(".card-event"));
-    el.style.setProperty('--ink',['#155e75','#76429c','#ac4328','#127654'][n.g%4]);
+    const art=Object.keys(p.media).length,read=p.stories.length;
+    el.dataset.archive=art&&read?'both':art?'art':read?'read':p.notes.length||p.facts.length>2?'notes':'basic';
     el.onclick=()=>exit(n.id);
     el.onmouseenter=el.onfocus=()=>trace(n);
   }
@@ -637,6 +641,7 @@ function directView(){
   }
   function resize(s){
     scale=s;zoom.value=s*100;
+    board.classList.toggle('distant',s<.28);
     size.style.width=W*s+'px';size.style.height=H*s+'px';
     board.style.transform='scale('+s+')';
   }
