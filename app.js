@@ -40,6 +40,7 @@ async function openAtlas(){
       history.replaceState(null,'','#'+label+'/'+ref+'/biography');
     }
     if(ref)$('prev').scrollIntoView();
+    if(requested==="ancestors")directView();
     if(requested==="studies")showStudies(label,view);
     if(requested==="stories")showStories(label,view);
   }catch{$('status').textContent='Unable to load the trees. Reload to retry.'}
@@ -54,6 +55,7 @@ function switchTree(name,ref){
   }
   const overview=add($('trees'),'a','View whole tree ↗','chart');
   overview.href=name+'.html?v=8#all';
+  add($("trees"),"button","Direct ancestors","chart").onclick=directView;
   add($("trees"),"a","Map over time ↗","chart mapLink").href=name+".html?v=8#map";
   if(name==="Almon")add($("trees"),"a","Film and stories ↗","chart").href="film.html";
   const highlights={Almon:['I9000199','IGRL','IDC457'],Kompa:['IWADH','IWAJW','IK121']};
@@ -497,3 +499,101 @@ function showStudies(family,requested){
 for(const a of $('studyLinks').querySelectorAll('a'))a.onclick=e=>{
   e.preventDefault();showStudies(a.hash.slice(1).split('/')[0]);
 };
+
+const pedigreePosition=new Map();
+function directView(){
+  const root=Object.keys(tree.people).find(id=>tree.people[id].ref===(label==='Kompa'?'I42323195216':'I222198206931'));
+  const parents=new Map(), levels=[new Map([[root,{id:root,g:0,links:[]}]])];
+  for(const f of tree.families)for(const c of f.children){
+    if(!parents.has(c))parents.set(c,new Map());
+    for(const p of f.partners)parents.get(c).set(p,tree.grades[tree.people[c].ref+'/'+tree.people[p].ref]||tree.grades[f.ref+'/'+tree.people[c].ref]||'Unrated');
+  }
+  // Share a card within a generation, retaining both paths to a shared ancestor.
+  for(const level of levels){
+    const next=new Map();
+    for(const node of level.values())for(const [id,grade] of parents.get(node.id)||[]){
+      if(!next.has(id))next.set(id,{id,g:node.g+1,links:[]});
+      next.get(id).links.push({child:node,grade});
+    }
+    if(next.size && levels.length<Object.keys(tree.people).length)levels.push(next);
+  }
+  const nodes=levels.flatMap(x=>[...x.values()]);
+  const d=add(document.body,'dialog','','pedigree');
+  d.setAttribute('aria-label','Direct ancestors');
+  const bar=add(d,'div','','pedBar');
+  add(bar,'strong',(label==='Kompa'?'Ben':'KG')+' · '+(new Set(nodes.map(n=>n.id)).size-1)+' direct ancestors');
+  const close=add(bar,'button','Close');
+  const pick=add(bar,'select');pick.setAttribute('aria-label','Jump to ancestor');
+  add(pick,'option','Jump to ancestor…').value='';
+  const zoom=add(bar,'input');zoom.type='range';zoom.min=1;zoom.max=130;zoom.setAttribute('aria-label','Zoom');
+  const home=add(bar,'button','Root'),fit=add(bar,'button','Fit all');
+  add(d,'small','Older generations → · Includes tentative links. Hover or focus to trace back. Select a card for its profile.');
+  const port=add(d,'div','','pedPort'),size=add(port,'div','','pedSize'),board=add(size,'div','','pedBoard');
+  const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');board.append(svg);
+  d.showModal();
+  history.replaceState(null,'','#'+label+'/ancestors');
+  let scale=1;
+  function exit(id){
+    pedigreePosition.set(label,[scale,port.scrollLeft,port.scrollTop]);
+    d.close();d.remove();
+    if(id)choose(id);else history.replaceState(null,'','#'+label+'/'+tree.people[selected].ref);
+  }
+  close.onclick=()=>exit();d.oncancel=e=>{e.preventDefault();exit()};
+  function trace(node){
+    board.querySelectorAll('.lit').forEach(el=>el.classList.remove('lit'));
+    const route=new Set([node]);
+    for(const n of route){
+      n.el.classList.add('lit');
+      for(const l of n.links){route.add(l.child);l.line.classList.add('lit');svg.append(l.line)}
+    }
+  }
+  for(const n of nodes){
+    const p=tree.people[n.id];
+    card(board,n.id,[...new Set(n.links.map(l=>l.grade))].join(' / '));
+    const el=n.el=board.lastChild;
+    el.querySelector('.gen-tag')?.remove();
+    const tag=add(el,'span',n.g?'G+'+n.g:'Root','gen-tag');el.prepend(tag);for(const badge of el.querySelectorAll(".grade,.caution,.extras"))el.insertBefore(badge,el.querySelector(".card-event"));
+    el.style.setProperty('--ink',['#155e75','#76429c','#ac4328','#127654'][n.g%4]);
+    el.onclick=()=>exit(n.id);
+    el.onmouseenter=el.onfocus=()=>trace(n);
+  }
+  const w=250,h=Math.max(...nodes.map(n=>n.el.offsetHeight)),dx=w+90,dy=h+24;
+  const W=levels.length*dx,H=Math.max(...levels.map(l=>l.size))*dy;
+  board.style.width=W+'px';board.style.height=H+'px';
+  for(const level of levels){
+    let y=(H-level.size*dy)/2+12;
+    for(const n of level.values()){
+      n.x=n.g*dx+45;n.y=y;y+=dy;
+      Object.assign(n.el.style,{left:n.x+'px',top:n.y+'px',height:h+'px'});
+      for(const l of n.links){
+        const line=l.line=document.createElementNS(svg.namespaceURI,'path');
+        const x=l.child.x+w,y1=l.child.y+h/2,y2=n.y+h/2;
+        line.setAttribute('d','M'+x+' '+y1+' C'+(x+45)+' '+y1+' '+(x+45)+' '+y2+' '+n.x+' '+y2);
+        const title=document.createElementNS(svg.namespaceURI,'title');title.textContent=l.grade;line.append(title);svg.append(line);
+      }
+    }
+  }
+  function resize(s){
+    scale=s;zoom.value=s*100;
+    size.style.width=W*s+'px';size.style.height=H*s+'px';
+    board.style.transform='scale('+s+')';
+  }
+  function jump(n){
+    resize(Math.min(1,port.clientWidth/dx));
+    n.el.scrollIntoView({block:'center',inline:'center'});trace(n);
+  }
+  for(const n of [...nodes].sort((a,b)=>tree.people[a.id].name.localeCompare(tree.people[b.id].name))){
+    add(pick,'option',tree.people[n.id].name+' · G+'+n.g+' · '+life(tree.people[n.id])).value=nodes.indexOf(n);
+  }
+  pick.onchange=()=>{if(pick.value!=='')jump(nodes[+pick.value])};
+  home.onclick=()=>{pick.value='';jump(nodes[0])};
+  fit.onclick=()=>{resize(Math.min(port.clientWidth/W,port.clientHeight/H));port.scrollTo(0,0)};
+  zoom.oninput=()=>{
+    const x=port.clientWidth/2,y=port.clientHeight/2;
+    const cx=Math.min(W/2,(x+port.scrollLeft)/scale),cy=(y+port.scrollTop)/scale;
+    const px=W*scale<2*x?cx:(x+port.scrollLeft)/scale;
+    resize(+zoom.value/100);port.scrollTo(px*scale-x,cy*scale-y);
+  };
+  const saved=pedigreePosition.get(label);
+  if(saved){resize(saved[0]);port.scrollTo(saved[1],saved[2])}else home.click();
+}

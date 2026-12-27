@@ -77,3 +77,15 @@ body:has(#gate) :is(header,main,footer){display:none}#gate{width:92%}
 .storyGallery img{display:block;width:100%;height:130px;object-fit:contain}
 .storyPage .prose{max-width:75ch;overflow:auto;margin:1rem auto;line-height:1.65}
 .storyPage .prose img{max-width:100%;height:auto}.chapterRow{display:block;width:100%;text-align:left;margin:.35rem 0;white-space:normal}
+
+dialog.pedigree[open]{display:flex;flex-direction:column;gap:8px;padding:12px;width:98vw;height:96dvh;max-width:none;max-height:none;background:white;color:#173450}
+.pedBar{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.pedBar select{width:min(240px,90vw)}.pedBar input{width:100px}
+.pedPort{overflow:auto;flex:1;min-height:0;border:1px solid #cad9e2;overscroll-behavior:contain}
+.pedSize{position:relative;overflow:clip;margin:auto}.pedBoard{position:absolute;transform-origin:top left}
+.pedBoard svg{position:absolute;width:100%;height:100%;fill:none;stroke:#9badbf;stroke-width:2}
+.pedBoard path.lit{stroke:#08499e;stroke-width:5}
+.pedBoard button.person{position:absolute;box-sizing:border-box;width:250px;margin:0;padding:10px;text-align:left;white-space:normal;overflow-wrap:anywhere;border:1px solid var(--ink);border-left:6px solid var(--ink);background:white;color:var(--ink);font-size:15px;line-height:1.25}
+.pedBoard .person.lit{background:#edf6ff;outline:3px solid var(--ink)}.pedBoard .gen-tag{margin-right:6px}
+.pedBoard button.person{display:block;align-content:start;height:220px;overflow:auto;scrollbar-width:thin}
+.pedBoard .person .card-event{font-size:12px;line-height:1.3;margin:4px 0}
+.pedBoard .person .gen-tag,.pedBoard .person .extras,.pedBoard .person .grade,.pedBoard .person .caution{font-size:11px;line-height:1.25}
