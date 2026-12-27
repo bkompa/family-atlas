@@ -40,6 +40,7 @@ async function openAtlas(){
       history.replaceState(null,'','#'+label+'/'+ref+'/biography');
     }
     if(ref)$('prev').scrollIntoView();
+    if(view==="bibliography"&&tree.people[selected].ref===ref)openBibliography();
     if(requested==="ancestors")directView();
     if(requested==="studies")showStudies(label,view);
     if(requested==="stories")showStories(label,view);
@@ -151,8 +152,9 @@ function render(){
   const pictures=count?panel('Artifacts · '+count,'pictures'):null;
   const stories=p.stories.length?panel('Reading · '+p.stories.length,'reading'):null;
   album(pictures,p,stories);
+  bibliography(panel("Bibliography","bibliography"),p);
   el=panel('Family','kin');
-  panels[0][0].click();
+  panels[pictures||stories?0:1][0].click();
   if(!pictures&&!stories)add(el,'p','No archive items linked yet.','muted');
   add(el,'small','Recorded parents');
   if(!parents.length)add(el,'p','No parent recorded.');
@@ -527,7 +529,7 @@ function directView(){
   add(pick,'option','Jump to ancestor…').value='';
   const zoom=add(bar,'input');zoom.type='range';zoom.min=1;zoom.max=130;zoom.setAttribute('aria-label','Zoom');
   const home=add(bar,'button','Root'),fit=add(bar,'button','Fit all');
-  add(d,'small','Older generations → · Includes tentative links. Hover or focus to trace back. Select a card for its profile.');
+  add(d,'small','Older generations → · Includes tentative links. Hover or focus to trace back. Select a card for its bibliography.');
   const port=add(d,'div','','pedPort'),size=add(port,'div','','pedSize'),board=add(size,'div','','pedBoard');
   const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');board.append(svg);
   d.showModal();
@@ -536,7 +538,7 @@ function directView(){
   function exit(id){
     pedigreePosition.set(label,[scale,port.scrollLeft,port.scrollTop]);
     d.close();d.remove();
-    if(id)choose(id);else history.replaceState(null,'','#'+label+'/'+tree.people[selected].ref);
+    if(id){choose(id);openBibliography()}else history.replaceState(null,'','#'+label+'/'+tree.people[selected].ref);
   }
   close.onclick=()=>exit();d.oncancel=e=>{e.preventDefault();exit()};
   function trace(node){
@@ -596,4 +598,46 @@ function directView(){
   };
   const saved=pedigreePosition.get(label);
   if(saved){resize(saved[0]);port.scrollTo(saved[1],saved[2])}else home.click();
+}
+
+function openBibliography(){
+  const details=document.querySelector('.focus details');
+  if(details)details.open=true;
+  document.querySelector('[aria-controls=bibliography]').click();
+  history.replaceState(null,'','#'+label+'/'+tree.people[selected].ref+'/bibliography');
+  document.querySelector('.sections').scrollIntoView({block:'start'});
+}
+function bibliography(section,p){
+  section.style.overflowWrap='anywhere';
+  add(section,'h2',p.name+' · Bibliography');
+  const bio=add(section,'button','Biography and notes');
+  bio.onclick=()=>{
+    const details=document.querySelector('.focus details');
+    if(details)details.open=true;
+    document.querySelector('[aria-controls=reading]')?.click();
+    document.querySelector('.focus').scrollIntoView();
+  };
+  function list(title,entries){
+    if(!entries?.length)return;
+    add(section,'h3',title);
+    const ol=add(section,'ol');
+    for(const parts of entries){
+      const li=add(ol,'li');li.style.marginBottom='1em';
+      for(const text of parts){
+        if(/^https?:[/][/]/.test(text)){
+          const link=add(li,'a','Open source ↗ ');link.href=text;link.target='_blank';link.rel='noreferrer';
+        }else add(li,'div',text);
+      }
+    }
+  }
+  list('Personal citations',p.citations);
+  if(!p.citations?.length)add(section,'p','No personal citations recorded.');
+  for(const f of tree.families)if(f.children.includes(selected)||f.partners.includes(selected))
+    list('Family citations · '+f.partners.map(i=>tree.people[i].name).join(' & '),f.citations);
+  const items=new Set([...Object.keys(p.media),...p.stories.map(([i])=>String(i))]);
+  if(items.size)add(section,'h3','Linked records and reading');
+  for(const i of items){
+    const file=tree.files[i];
+    add(add(section,'p'),'button',p.media[i]?.[0]||file[0]).onclick=()=>openItem(file);
+  }
 }
