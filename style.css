@@ -78,7 +78,6 @@ body:has(#gate) :is(header,main,footer){display:none}#gate{width:92%}
 .storyPage .prose{max-width:75ch;overflow:auto;margin:1rem auto;line-height:1.65}
 .storyPage .prose img{max-width:100%;height:auto}.chapterRow{display:block;width:100%;text-align:left;margin:.35rem 0;white-space:normal}
 
-dialog.pedigree[open]{display:flex;flex-direction:column;gap:8px;padding:12px;width:98vw;height:96dvh;max-width:none;max-height:none;background:white;color:#173450}
 .pedBar{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.pedBar select{width:min(240px,90vw)}.pedBar input{width:100px}
 .pedPort{overflow:auto;flex:1;min-height:0;border:1px solid #cad9e2;overscroll-behavior:contain}
 .pedSize{position:relative;overflow:clip;margin:auto}.pedBoard{position:absolute;transform-origin:top left}
@@ -111,3 +110,16 @@ dialog.pedigree[open]{display:flex;flex-direction:column;gap:8px;padding:12px;wi
 .pedBoard:not(.distant) button.person{background:color-mix(in srgb,var(--wash) 78%,var(--tone));box-shadow:inset 0 0 0 1px var(--edge)}
 .pedBoard.distant button.person{background:var(--edge);color:white}
 .pedBoard path:not(.lit){stroke:var(--edge);stroke-width:5}
+section.pedigree{display:flex;flex-direction:column;gap:6px;min-width:0;padding:10px;background:white;border:1px solid #b4caca;border-radius:14px;margin:8px 0 18px;color:#173450;scroll-margin:8px}
+.pedBar,.pedTools{display:flex;flex-wrap:wrap;gap:5px;align-items:center}
+.pedigree :is(.pedBar,.pedTools,.pedPath) :is(button,input,select){font:600 14px system-ui;color:#123f4b;background:#f4f8fa;border:1px solid #adc5ce;border-radius:7px;padding:6px 9px;margin:0;width:auto;min-width:0;min-height:36px}
+.pedigree .pedTools :is(input,select){flex:1 1 200px;max-width:100%;background:white}
+.pedPath{display:flex;overflow-x:auto;gap:3px}.pedPath button{white-space:nowrap;flex:none}.pedPath button:last-child,.pedigree .pedExplore,.pedigree .pedResume{background:#155866;color:white}
+.pedHelp{font-size:13px}.pedPort{flex:none;height:clamp(320px,calc(100dvh - 215px),850px);border-radius:10px;overscroll-behavior:auto}
+.pedBoard .pedExplore{position:absolute;width:250px;height:40px;margin:0;padding:4px;border-radius:8px;font-weight:700}
+.pedResume:not([hidden]){position:fixed;bottom:14px;right:16px;z-index:10;box-shadow:0 3px 16px #17345055}
+.pedBoard .person[aria-current=true]{box-shadow:0 0 0 5px #d98b16}
+@media(max-width:640px){section.pedigree{padding:6px}.pedPort{height:max(300px,calc(100dvh - 290px))}.pedigree .pedTools :is(input,select){font-size:16px;flex-basis:100%}.pedigree .pedBar :is(button,select){font-size:12px;padding:4px}}
+.pedFamily{display:flex;gap:5px}.pedFamily button{background:#e6f4f1;border:1px solid #8bbcb7;color:#113e42;border-radius:7px;font:600 14px system-ui;padding:6px 10px;min-height:36px;overflow-wrap:anywhere}
+.pedHelp{margin:0!important;padding:4px 8px!important}.pedPort{height:clamp(295px,calc(100dvh - 250px),820px)}
+@media(max-width:640px){.pedFamily button{flex:1;font-size:13px}.pedPort{height:max(260px,calc(100dvh - 340px))}}

@@ -47,6 +47,7 @@ async function openAtlas(){
   }catch{$('status').textContent='Unable to load the trees. Reload to retry.'}
 }
 function switchTree(name,ref){
+  document.querySelector('.pedigree')?.saveAndRemove();
   label=name; tree=trees[name]; trail=[]; selected=null; onlySaved=false;
   resetLibrary();
   $('query').value=''; $('trees').replaceChildren();
@@ -504,6 +505,9 @@ for(const a of $('studyLinks').querySelectorAll('a'))a.onclick=e=>{
 
 const pedigreePosition=new Map();
 function directView(){
+  const active=document.querySelector('.pedigree');
+  if(active){active.resume();return}
+  const state=pedigreePosition.get(label)||{index:0,depth:2,back:[]};
   const root=Object.keys(tree.people).find(id=>tree.people[id].ref===(label==='Kompa'?'I42323195216':'I222198206931'));
   const parents=new Map(), levels=[new Map([[root,{id:root,g:0,links:[]}]])];
   for(const f of tree.families)for(const c of f.children){
@@ -519,31 +523,75 @@ function directView(){
     }
     if(next.size && levels.length<Object.keys(tree.people).length)levels.push(next);
   }
+  const all=levels.flatMap(x=>[...x.values()]);
+  const start=all[state.index]||all[0], original=levels.splice(0);
+  levels.push(new Map([[start.id,{...start,links:[]}]]));
+  for(let g=start.g+1;g<original.length&&g<=start.g+state.depth;g++){
+    const prev=levels.at(-1),next=new Map();
+    for(const n of original[g].values()){
+      const links=n.links.filter(l=>prev.has(l.child.id)).map(l=>({...l,child:prev.get(l.child.id)}));
+      if(links.length)next.set(n.id,{...n,links});
+    }
+    if(!next.size)break;
+    levels.push(next);
+  }
   const nodes=levels.flatMap(x=>[...x.values()]);
-  const d=add(document.body,'dialog','','pedigree');
-  d.setAttribute('aria-label','Direct ancestors');
+  const d=add($('archive'),'section','','pedigree');
+  $('trees').after(d);d.setAttribute('aria-label','Direct ancestors');
   const bar=add(d,'div','','pedBar');
-  add(bar,'strong',(label==='Kompa'?'Ben':'KG')+' · '+(new Set(nodes.map(n=>n.id)).size-1)+' direct ancestors');
-  const close=add(bar,'button','Close');
-  const pick=add(bar,'select');pick.setAttribute('aria-label','Jump to ancestor');
-  add(pick,'option','Jump to ancestor…').value='';
-  const zoom=add(bar,'input');zoom.type='range';zoom.min=1;zoom.max=130;zoom.setAttribute('aria-label','Zoom');
-  const home=add(bar,'button','Root'),fit=add(bar,'button','Fit all');
-  add(d,'small','Drag to pan · Parents → · Includes tentative links. Hover or focus to trace back. Select a card for its bibliography.');
-  const key=add(d,'div','','pedKey');
+  const back=add(bar,'button','← Branch');back.disabled=!state.back.length;
+  const home=add(bar,'button',label==='Kompa'?'Ben':'KG');home.title='Return to root';
+  const depth=add(bar,'select');depth.setAttribute('aria-label','Generations to display');
+  for(const v of [1,2,4,8,Infinity])add(depth,'option',isFinite(v)?v+' generations back':'All generations').value=v;
+  depth.value=state.depth;
+  const close=add(bar,'button','Hide tree');
+  const tools=add(d,'div','','pedTools');
+  const find=add(tools,'input');find.type='search';find.placeholder='Find by name, year or place';find.setAttribute('aria-label','Find ancestor');
+  const pick=add(tools,'select');pick.setAttribute('aria-label','Jump to ancestor');
+  const minus=add(tools,'button','−'),zoom=add(tools,'button','100%'),plus=add(tools,'button','+'),fit=add(tools,'button','Fit');
+  minus.setAttribute('aria-label','Zoom out');plus.setAttribute('aria-label','Zoom in');zoom.title='Actual size';
+  const path=add(d,'div','','pedPath');
+  const route=[];for(let n=start;n;n=n.links[0]?.child)route.unshift(n);
+  for(const n of route){const b=add(path,'button',tree.people[n.id].name+' · G'+n.g);b.onclick=()=>move(all.indexOf(n));}
+  path.scrollLeft=path.scrollWidth;
+  if(levels[1]){
+    const family=add(d,'div','','pedFamily');
+    for(const n of levels[1].values()){
+      const btn=add(family,'button','→ '+tree.people[n.id].name);
+      btn.title='Explore parent · '+n.links[0].grade;
+      btn.onclick=()=>move(all.indexOf(original[n.g].get(n.id)));
+    }
+  }
+  const help=add(d,'details','','pedHelp');
+  add(help,'summary','Card opens bibliography · Parents → explores a branch · Color key');
+  add(help,'small','Drag or swipe to pan. Includes tentative links. The trail shows one route from the root. Fit shows the displayed branch. Use All generations from the root to see the entire tree.');
+  const key=add(help,'div','','pedKey');
   for(const [kind,text] of Object.entries({art:'Artifacts',read:'Readings',both:'Both',notes:'More facts',basic:'Basic'}))
     add(key,'span',text).dataset.archive=kind;
   const port=add(d,'div','','pedPort'),size=add(port,'div','','pedSize'),board=add(size,'div','','pedBoard');
+  port.tabIndex=0;port.setAttribute('aria-label','Ancestor chart. Arrow keys pan.');
   const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');board.append(svg);
-  d.showModal();
-  history.replaceState(null,'','#'+label+'/ancestors');
+  const resume=add(d,'button','↑ Back to ancestor tree','pedResume');resume.hidden=true;
+  d.resume=resume.onclick=()=>{
+    resume.hidden=true;history.replaceState(null,'','#'+label+'/ancestors');
+    d.scrollIntoView({block:'start'});port.focus({preventScroll:true});
+  };
   let scale=1;
-  function exit(id){
-    pedigreePosition.set(label,[scale,port.scrollLeft,port.scrollTop]);
-    d.close();d.remove();
-    if(id){choose(id);openBibliography()}else history.replaceState(null,'','#'+label+'/'+tree.people[selected].ref);
+  const snapshot=()=>({index:state.index,depth:state.depth,position:[scale,port.scrollLeft,port.scrollTop]});
+  function rebuild(next){
+    pedigreePosition.set(label,{...next,back:state.back});d.remove();directView();
   }
-  close.onclick=()=>exit();d.oncancel=e=>{e.preventDefault();exit()};
+  function move(index,depth=state.depth){
+    state.back.push(snapshot());rebuild({index,depth});
+  }
+  back.onclick=()=>rebuild(state.back.pop());
+  depth.onchange=()=>move(state.index,+depth.value);
+  d.saveAndRemove=()=>{pedigreePosition.set(label,{...snapshot(),back:state.back});d.remove()};
+  close.onclick=()=>{d.saveAndRemove();history.replaceState(null,'','#'+label+'/'+tree.people[selected].ref);$('trees').scrollIntoView()};
+  function exit(id){
+    for(const n of nodes)n.el.setAttribute('aria-current',n.id===id);
+    resume.hidden=false;choose(id);openBibliography();
+  }
   function trace(node){
     board.querySelectorAll('.lit').forEach(el=>el.classList.remove('lit'));
     const route=new Set([node]);
@@ -563,7 +611,7 @@ function directView(){
     el.onclick=()=>exit(n.id);
     el.onmouseenter=el.onfocus=()=>trace(n);
   }
-  const w=250,h=Math.max(...nodes.map(n=>n.el.offsetHeight)),dx=w+90,dy=h+24;
+  const w=250,h=Math.max(...nodes.map(n=>n.el.offsetHeight)),dx=w+90,dy=h+60;
   // Pack sibling subtrees where their contours touch. Shared ancestors
   // occupy one slot on the first path, with all other links still drawn.
   for(const n of nodes)n.above=[];
@@ -608,7 +656,7 @@ function directView(){
     if(moved && e.detail){e.preventDefault();e.stopPropagation();moved=false}
   },true);
   // Bring wide forks closer to the child without reversing branch order.
-  for(const n of nodes)n.y=n.g?n.links[0].child.y+n.offset:12-top;
+  for(const n of nodes)n.y=n.links.length?n.links[0].child.y+n.offset:12-top;
   for(const level of levels){
     const row=[...level.values()].sort((a,b)=>a.y-b.y);
     // Project desired positions onto the minimum spacing constraint.
@@ -629,7 +677,13 @@ function directView(){
       for(let j=0;j<group.count;j++,i++)row[i].y=start+i*dy;
     }
     for(const n of row){
-      n.x=n.g*dx+45;
+      n.x=(n.g-start.g)*dx+45;
+      if(parents.has(n.id)&&n!==nodes[0]){
+        const explore=add(board,'button','Parents →','pedExplore');
+        explore.setAttribute('aria-label','Explore parents of '+tree.people[n.id].name);
+        Object.assign(explore.style,{left:n.x+'px',top:n.y+h+'px'});
+        explore.onclick=()=>move(all.indexOf(original[n.g].get(n.id)));
+      }
       Object.assign(n.el.style,{left:n.x+'px',top:n.y+'px',height:h+'px'});
       for(const l of n.links){
         const line=l.line=document.createElementNS(svg.namespaceURI,'path');
@@ -641,29 +695,37 @@ function directView(){
     }
   }
   function resize(s){
-    scale=s;zoom.value=s*100;
+    scale=s;zoom.textContent=Math.round(s*100)+'%';
     board.classList.toggle('distant',s<.28);
     size.style.width=W*s+'px';size.style.height=H*s+'px';
     board.style.transform='scale('+s+')';
   }
-  function jump(n){
-    resize(Math.min(1,port.clientWidth/dx));
-    n.el.scrollIntoView({block:'center',inline:'center'});trace(n);
-  }
-  for(const n of [...nodes].sort((a,b)=>tree.people[a.id].name.localeCompare(tree.people[b.id].name))){
-    add(pick,'option',tree.people[n.id].name+' · G+'+n.g+' · '+life(tree.people[n.id])).value=nodes.indexOf(n);
-  }
-  pick.onchange=()=>{if(pick.value!=='')jump(nodes[+pick.value])};
-  home.onclick=()=>{pick.value='';jump(nodes[0])};
-  fit.onclick=()=>{resize(Math.min(port.clientWidth/W,port.clientHeight/H));port.scrollTo(0,0)};
-  zoom.oninput=()=>{
-    const x=port.clientWidth/2,y=port.clientHeight/2;
-    const cx=Math.min(W/2,(x+port.scrollLeft)/scale),cy=(y+port.scrollTop)/scale;
-    const px=W*scale<2*x?cx:(x+port.scrollLeft)/scale;
-    resize(+zoom.value/100);port.scrollTo(px*scale-x,cy*scale-y);
+  const choices=all.map((n,i)=>{
+    const p=tree.people[n.id],title=p.name+' · G'+n.g+' · '+life(p);
+    return {i,title,text:norm([title,p.ref,...(p.events||[])].join(' ')).replaceAll('ł','l')};
+  }).sort((a,b)=>a.title.localeCompare(b.title));
+  find.oninput=()=>{
+    const words=norm(find.value).replaceAll('ł','l').split(/\s+/);
+    const matches=choices.filter(x=>words.every(w=>x.text.includes(w)));
+    pick.replaceChildren();add(pick,'option',matches.length?'Explore · '+matches.length+' matches':'No matches').value='';
+    for(const m of matches)add(pick,'option',m.title).value=m.i;
+    if(find.value&&matches.length===1)pick.options[0].text='Enter → '+matches[0].title;
   };
-  const saved=pedigreePosition.get(label);
-  if(saved){resize(saved[0]);port.scrollTo(saved[1],saved[2])}else home.click();
+  find.oninput();find.onkeydown=e=>{if(e.key==='Enter'&&pick.options.length>1)move(+pick.options[1].value)};
+  pick.onchange=()=>{if(pick.value!=='')move(+pick.value)};
+  home.onclick=()=>move(0);
+  fit.onclick=()=>{resize(Math.min(1,port.clientWidth/W,port.clientHeight/H));port.scrollTo(0,0)};
+  function magnify(s){
+    const x=port.clientWidth/2,y=port.clientHeight/2;
+    const cx=Math.min(W/2,(x+port.scrollLeft)/scale);
+    const px=W*scale<2*x?cx:(x+port.scrollLeft)/scale,py=Math.min(H,(y+port.scrollTop)/scale);
+    resize(Math.min(1.6,Math.max(.01,s)));port.scrollTo(px*scale-x,py*scale-y);
+  }
+  minus.onclick=()=>magnify(scale/1.25);plus.onclick=()=>magnify(scale*1.25);zoom.onclick=()=>magnify(1);
+  const saved=state.position;
+  if(saved){resize(saved[0]);port.scrollTo(saved[1],saved[2])}
+  else{resize(Math.min(port.clientWidth<600?.84:.88,port.clientWidth/dx));port.scrollTo(0,(nodes[0].y+h/2)*scale-port.clientHeight/2)}
+  trace(nodes[0]);d.resume();
 }
 
 function openBibliography(){
